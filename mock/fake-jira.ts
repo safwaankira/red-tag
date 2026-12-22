@@ -124,7 +124,7 @@ export class FakeJira {
         return keys.some((k) => hay.includes(k));
       });
     }
-    const project = /^project = "([^"]+)"/.exec(jql);
+    const project = /^project = "?(\w+)"?/.exec(jql);
     if (project) {
       const words = [...jql.matchAll(/summary ~ "([^"*]+)\*"/g)].map((m) => (m[1] as string).toLowerCase());
       const mine = all.filter((i) => i.projectId === project[1] || this.projects[i.projectId] === project[1]);

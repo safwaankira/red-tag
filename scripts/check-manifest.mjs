@@ -1,14 +1,13 @@
 // Validates manifest.yml offline: against the schema that ships with @forge/manifest,
 // plus the cross-references a schema cannot express. It does not replace `forge lint`.
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import Ajv from 'ajv';
 import * as yaml from 'js-yaml';
 
-const require = createRequire(import.meta.url);
 const root = new URL('..', import.meta.url).pathname;
 const manifest = yaml.load(readFileSync(`${root}manifest.yml`, 'utf8'));
-const schema = require('@forge/manifest/out/schema/manifest-schema.json');
+// Read by path: the package does not export its schema.
+const schema = JSON.parse(readFileSync(`${root}node_modules/@forge/manifest/out/schema/manifest-schema.json`, 'utf8'));
 const errors = [];
 
 const ajv = new Ajv({ strict: false, allErrors: true, validateFormats: false });
