@@ -14,8 +14,10 @@ It is an Atlassian Forge app for Jira Cloud, for the engineering lead who revers
 - **Real:** the trace, tags, answers, closing check, sidebar state and Rovo actions all work on your site's own tickets and permissions. Nothing on screen is typed in.
 - **Sample:** the story behind **Load a sample project story** is invented, but it creates ordinary Jira tickets, and Red Tag treats them like any others.
 - **Mock:** `mock/` is an in-memory Jira for the tests and screenshots. It is not in the installed app.
-- **Confirmed by hand on a live site:** the sample, the trace, starting a recall, an answer, HELD in the sidebar and the Rovo agent, on one team-managed project.
-- **Not confirmed live:** closing a recall, the other sidebar states, a company-managed project, a second person with fewer permissions, a screen reader, and the erasing of a closed account. All but the screen reader are covered by automated tests to some extent; [SPEC.md](SPEC.md) says how far.
+- **Confirmed by hand on a live site:**
+  - On a team-managed project, with the development version: the sample, the trace, starting a recall, an answer, HELD in the sidebar and the Rovo agent.
+  - On a company-managed project, with the production version: loading the sample; the trace (Jira shows 4 linked tickets, Red Tag finds 8, down to 4 steps); starting a recall; the recall refusing to close while tickets were open; HELD in the sidebar of ticket 9 and its opened tag; the Rovo agent answering "Not safe to work on as written" for that ticket; answering all 9 tickets, as reworked or not related; and closing the recall.
+- **Not confirmed live:** the other sidebar states, a second person with fewer permissions, a screen reader, and the erasing of a closed account. All but the screen reader are covered by automated tests to some extent; [SPEC.md](SPEC.md) says how far.
 
 ## How judges can test it
 
@@ -127,9 +129,19 @@ npm run shots         # screenshots of every screen, light and dark, into .shots
 
 The mock runs the real resolver code. It is not part of the production build. See [SPEC.md](SPEC.md) for the design and [PRIVACY.md](PRIVACY.md) for the privacy policy.
 
-## Credits
+## Built for this contest
 
-- Fonts: Saira Stencil One and Barlow Condensed, both under the SIL Open Font License. The licenses are beside the fonts in `static/main/src/fonts`.
-- Built with Atlassian Forge, `@atlaskit/tokens` and React. Tested with Vitest and Playwright.
+Red Tag was built from scratch on 22 December 2026, during the Codegeist 2026 submission period. It was written with AI coding help (Claude Code), and directed and tested by its maker.
+
+Third-party parts, from `package.json` and the bundled fonts:
+
+| Part | Used for | License |
+| --- | --- | --- |
+| `@forge/api`, `@forge/kvs`, `@forge/resolver`, `@forge/bridge` | The app's connection to Forge, Jira and storage | [Atlassian Developer Terms](https://developer.atlassian.com/platform/marketplace/atlassian-developer-terms/) |
+| `react`, `react-dom` | The screens | MIT |
+| `@atlaskit/tokens` | Jira's colors and theme | Apache-2.0 |
+| Saira Stencil One and Barlow Condensed fonts | Lettering | SIL Open Font License 1.1, beside the fonts in `static/main/src/fonts` |
+| `typescript`, `playwright-core` | Type checks and browser tests | Apache-2.0 |
+| `vite`, `@vitejs/plugin-react`, `vitest`, `ajv`, `js-yaml`, `@types/node`, `@types/react`, `@types/react-dom` | Build, tests, manifest check and type definitions | MIT |
 
 Red Tag is released under the [MIT License](LICENSE).

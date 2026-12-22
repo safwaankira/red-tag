@@ -66,7 +66,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 
 ## Acceptance
 
-"Tested" means automated tests or the mock in a browser. On 22 December 2026 the sample, the trace (4 against 8), a recall, an answer, scrolling, the Rovo agent and HELD in the collapsed sidebar row also worked on a live team-managed project, with the development version. Other sidebar states, closing a recall, a second person and a company-managed project have not been confirmed live.
+"Tested" means automated tests or the mock in a browser. On 22 December 2026 the sample, the trace (4 against 8), a recall, an answer, scrolling, the Rovo agent and HELD in the collapsed sidebar row also worked on a live team-managed project, with the development version. The same day, on a live company-managed project with the production version, these worked: loading the sample, the trace (4 against 8, down to 4 steps), starting a recall, the refusal to close while tickets were open, HELD in the sidebar of ticket 9 and its opened tag, the Rovo agent answering "Not safe to work on as written" for that ticket, answering all 9 tickets (reworked and not related), and closing the recall. Other sidebar states and a second person have not been confirmed live.
 
 | Requirement | Status |
 | --- | --- |
@@ -85,7 +85,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 | Edit permission checked before every change | Tested |
 | User and project taken from Forge context | Tested with mocked Forge packages |
 | 429 with Retry-After, pagination | Tested; not under real limits |
-| Sample on sites with other issue and link types | Tested on two shapes; live on one team-managed project, not on a company-managed one |
+| Sample on sites with other issue and link types | Tested on two shapes; live on one team-managed and one company-managed project |
 | Sidebar state: every state, several recalls, close, failures | Tested; HELD confirmed live with the row collapsed |
 | Project page, and ticket sidebar at 300 px, light and dark | Checked in screenshots of the mock |
 | Keyboard use and focus | Main path tested in the browser; no screen reader test |
