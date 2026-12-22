@@ -54,7 +54,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 
 ## Acceptance
 
-"Tested" means automated tests or the mock in a browser. **Nothing has run on a live Jira site yet.**
+"Tested" means automated tests or the mock in a browser. **The app is installed on a live test site, but nothing has been tried there yet.**
 
 | Requirement | Status |
 | --- | --- |
@@ -78,7 +78,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 | Rovo agent and its three actions | Actions tested; the agent's answers are not |
 | Manifest | Valid against Forge's schema; `forge lint` finds no issues |
 | Bundles with Forge's bundler | Checked locally |
-| Deploy and install on a fresh site | Not done: needs an account |
+| Deploy and install on a fresh site | Done in the development environment; the screens have not been opened there yet |
 
 ## Check first on a live site
 
