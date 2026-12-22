@@ -11,7 +11,7 @@ const COPY: Record<'clear' | 'rework', { label: string; hint: string; missing: s
 };
 
 /**
- * Buttons plus the short form behind them. `issueId` is left out on the issue panel, where
+ * Buttons plus the short form behind them. `issueId` is left out in the ticket sidebar, where
  * the server takes the ticket from Jira's own context.
  */
 export function AnswerForm(props: { recallId: string; issueId?: string; view: ViewState; label: string; onDone: (view: ViewState) => void; stamp?: boolean }) {

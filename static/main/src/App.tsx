@@ -19,7 +19,7 @@ export function App() {
     void Promise.resolve(view.theme.enable()).catch(() => undefined);
     view
       .getContext()
-      .then((c) => setWhere({ surface: c.extension.type === 'jira:issuePanel' ? 'panel' : 'page', siteUrl: c.siteUrl ?? '', locale: (c.locale ?? 'en').replace('_', '-') }))
+      .then((c) => setWhere({ surface: c.extension.type === 'jira:issueContext' ? 'panel' : 'page', siteUrl: c.siteUrl ?? '', locale: (c.locale ?? 'en').replace('_', '-') }))
       .catch(() => setFailed(true));
   }, []);
 

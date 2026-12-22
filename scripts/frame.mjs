@@ -25,8 +25,8 @@ const SCREENS = [
   { name: 'recall', q: 'scene=answered&path=/recall/open', wait: 'Jira shows', main: 'Close recall' },
   { name: 'recall, history open', q: 'scene=answered&path=/recall/open', wait: 'Jira shows', act: [(f) => f.getByText('History (').click()], main: 'Rescan', scrolled: true },
   { name: 'closed recall', q: 'scene=closed&path=/recall/open', wait: 'Jira shows', main: 'Back to all recalls' },
-  { name: 'panel', q: 'scene=recall&surface=panel&issue=session', wait: 'Not affected', main: /^Not affected/, w: 350 },
-  { name: 'panel form', q: 'scene=recall&surface=panel&issue=search', wait: 'No open recall', act: [click('Start a recall from this ticket')], then: 'What was wrong', main: 'Trace what is built on it', w: 350 },
+  { name: 'panel', q: 'scene=recall&surface=panel&issue=session', wait: 'Not affected', main: /^Not affected/, w: 300 },
+  { name: 'panel form', q: 'scene=recall&surface=panel&issue=search', wait: 'No open recall', act: [click('Start a recall from this ticket')], then: 'What was wrong', main: 'Trace what is built on it', w: 300 },
 ];
 
 const host = (mode, url, w) => `<!doctype html><style>html,body{margin:0;height:100%;overflow:hidden}

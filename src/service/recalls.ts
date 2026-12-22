@@ -1,4 +1,4 @@
-import { closeGate, isAnswerAction, isRepeat, transition, viewState, type Gate } from '../core/recall';
+import { badgeFor, closeGate, isAnswerAction, isRepeat, transition, viewState, type Badge, type Gate } from '../core/recall';
 import { normaliseKey } from '../core/mentions';
 import type { Step, TracedIssue } from '../core/types';
 import type { HistoryItem, LiveCounts, PageView, PanelView, PathStep, Preview, PreviewItem, RecallItem, RecallView, TicketView } from '../shared';
@@ -460,13 +460,32 @@ export class Recalls {
 
   // ---- issue panel and Rovo ----
 
+  /** A ticket's place in every open recall. */
+  private async openEntries(issueId: string): Promise<Array<{ entry: Entry; recall: Recall }>> {
+    const { store } = this.deps;
+    const entries = await store.entriesForIssue(issueId);
+    const pairs = await Promise.all(entries.map(async (entry) => ({ entry, recall: await store.getRecall(entry.projectId, entry.recallId) })));
+    return pairs.filter((p): p is { entry: Entry; recall: Recall } => p.recall?.status === 'open' && p.entry.state !== 'dismissed');
+  }
+
+  /**
+   * The word beside "Red Tag" in the ticket's sidebar. Jira asks on every ticket view, so this
+   * reads storage only, plus one Jira call when the ticket is held, to tell HELD from ESCAPED.
+   */
+  async badge(issueId: string): Promise<Badge | null> {
+    const states = (await this.openEntries(issueId)).map((p) => p.entry.state);
+    let done = false;
+    if (states.includes('held')) {
+      // Without an answer from Jira, as when this person has not allowed access yet, HELD is still true.
+      done = await this.deps.jira.infos([issueId]).then((infos) => infos.get(issueId)?.done === true, () => false);
+    }
+    return badgeFor(states.map((state) => viewState(state, done)));
+  }
+
   /** Open recalls touching one ticket, as this viewer may see them. */
   async touching(ctx: Pick<Ctx, 'defaultPagePath'>, issueId: string): Promise<Omit<PanelView, 'canEdit'>> {
     const { jira, store } = this.deps;
-    const [entries, claim] = await Promise.all([store.entriesForIssue(issueId), store.openClaim(issueId)]);
-    const pairs = (await Promise.all(entries.map(async (entry) => ({ entry, recall: await store.getRecall(entry.projectId, entry.recallId) })))).filter(
-      (p): p is { entry: Entry; recall: Recall } => p.recall?.status === 'open' && p.entry.state !== 'dismissed',
-    );
+    const [pairs, claim] = await Promise.all([this.openEntries(issueId), store.openClaim(issueId)]);
     const infos = await jira.infos([...new Set([issueId, ...pairs.map((p) => p.recall.sourceId), ...pathIds(pairs.map((p) => p.entry))])]);
     const issue = infos.get(issueId);
     if (!issue) throw new AppError('not_found', 'You do not have access to this ticket.');

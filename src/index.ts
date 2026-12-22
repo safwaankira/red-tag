@@ -104,6 +104,23 @@ export const checkTicket = (payload: any) => settle('check-ticket', () => app.gu
 export const listOpenRecalls = (payload: any) => settle('list-open-recalls', () => app.guard('call', () => rovo.listOpen(payload)));
 export const traceTicket = (payload: any) => settle('trace-ticket', () => app.guard('call', () => rovo.traceTicket(payload)));
 
+/**
+ * Jira calls this to fill in the sidebar row, before anyone opens it. No status means no recall
+ * touches the ticket, so a failure must say something else.
+ */
+export const badge = async (payload: { extension?: { issue?: { id?: string } } }) => {
+  const id = String(payload.extension?.issue?.id ?? '');
+  const lozenge = (label: string, type: string) => ({ status: { type: 'lozenge', value: { label, type } } });
+  try {
+    if (!/^\d+$/.test(id)) throw new TypeError('no ticket id');
+    const found = await app.guard('event', () => app.recalls.badge(id));
+    return found ? lozenge(found.label, found.type) : {};
+  } catch (error) {
+    console.error(`badge failed: ${error instanceof Error ? error.name : 'unknown error'}`);
+    return lozenge('NOT CHECKED', 'default');
+  }
+};
+
 export const onIssueDeleted = async (event: { issue?: { id?: string } }) => {
   const id = event.issue?.id;
   if (id && /^\d+$/.test(String(id))) await app.guard('event', () => app.recalls.issueDeleted(String(id)));

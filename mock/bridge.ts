@@ -75,7 +75,7 @@ export async function invoke(name: keyof Api, payload: unknown) {
 
 export const view = {
   theme: { enable: async () => undefined },
-  getContext: async () => ({ siteUrl: 'https://example.invalid', locale: 'en_GB', extension: { type: panelIssue ? 'jira:issuePanel' : 'jira:projectPage' } }),
+  getContext: async () => ({ siteUrl: 'https://example.invalid', locale: 'en_GB', extension: { type: panelIssue ? 'jira:issueContext' : 'jira:projectPage' } }),
   createHistory: async () => {
     await seeded;
     const pathname = (params.get('path') ?? '/').replace('/recall/open', `/recall/${recallId}`);

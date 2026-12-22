@@ -25,8 +25,9 @@ export function createApp(platform: Platform) {
 
   /**
    * Every entry point goes through here. A person's call is counted, or refused before any
-   * work starts, so a refused call has changed nothing. Jira's own events are not counted:
-   * they make no Jira calls, and dropping one would keep a recall open for ever.
+   * work starts, so a refused call has changed nothing. What Jira itself asks for is not counted.
+   * Dropping a delete event would keep a recall open for ever. The sidebar badge runs on every
+   * ticket view: counted, browsing would use up the day, and counting costs more than the answer.
    */
   const guard = async <T>(kind: 'call' | 'event', work: () => Promise<T>): Promise<T> => {
     if (kind === 'call') await quota.spend();

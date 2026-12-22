@@ -19,7 +19,7 @@ Notes and the two recall texts are kept as written, so do not put secrets in the
 
 Red Tag asks Jira as you. If you cannot open a ticket, Red Tag shows you no key, title or note for it, only that one exists. If you cannot open the decision ticket, you do not see why it was recalled.
 
-The recall texts are shown to anyone who can open the decision ticket. A note is shown to anyone who can open both the decision ticket and the ticket it is about, and on that ticket's own panel.
+The recall texts are shown to anyone who can open the decision ticket. A note is shown to anyone who can open both the decision ticket and the ticket it is about, and in that ticket's own sidebar. The one-word state beside "Red Tag" is shown to anyone who can open the ticket. It is worked out when Jira shows the ticket and is not saved on it.
 
 If you use the Red Tag agent, Atlassian's Rovo processes your question and the action's answer under Atlassian's own terms.
 

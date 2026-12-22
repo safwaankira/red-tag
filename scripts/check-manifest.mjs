@@ -20,8 +20,9 @@ const source = readFileSync(`${root}src/index.ts`, 'utf8');
 
 for (const [type, modules] of Object.entries(manifest.modules)) {
   for (const m of modules) {
-    const fn = m.resolver?.function ?? m.function;
-    if (fn && !functions.has(fn)) errors.push(`${type} ${m.key}: unknown function ${fn}`);
+    for (const fn of [m.resolver?.function, m.function, m.dynamicProperties?.function]) {
+      if (fn && !functions.has(fn)) errors.push(`${type} ${m.key}: unknown function ${fn}`);
+    }
     if (typeof m.resource === 'string' && !resources.has(m.resource)) errors.push(`${type} ${m.key}: unknown resource ${m.resource}`);
     for (const a of m.actions ?? []) if (!actions.has(a)) errors.push(`${m.key}: unknown action ${a}`);
     for (const field of ['icon', 'prompt']) {

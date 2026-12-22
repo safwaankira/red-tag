@@ -6,13 +6,16 @@ modules:
       resolver:
         function: resolver
       icon: resource:main;icons/red-tag.svg
-  jira:issuePanel:
-    - key: red-tag-issue-panel
+  jira:issueContext:
+    - key: red-tag-issue-context
       title: Red Tag
+      label: Red Tag
       resource: main
       resolver:
         function: resolver
       icon: resource:main;icons/red-tag.svg
+      dynamicProperties:
+        function: badge
   rovo:agent:
     - key: red-tag-agent
       name: Red Tag
@@ -75,6 +78,8 @@ modules:
       handler: index.listOpenRecalls
     - key: trace-ticket-fn
       handler: index.traceTicket
+    - key: badge
+      handler: index.badge
     - key: issue-deleted-fn
       handler: index.onIssueDeleted
 resources:

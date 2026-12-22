@@ -19,6 +19,25 @@ export function viewState(state: StoredState, isDone: boolean): ViewState {
   }
 }
 
+export interface Badge {
+  label: 'ESCAPED' | 'HELD' | 'CHECK' | 'REWORKED' | 'CLEARED';
+  /** A Jira lozenge colour. */
+  type: 'removed' | 'moved' | 'success';
+}
+
+/** Most urgent first: a ticket can be in several recalls, but has room for one word. */
+const BADGES: Array<[ViewState, Badge]> = [
+  ['ESCAPED', { label: 'ESCAPED', type: 'removed' }],
+  ['HELD', { label: 'HELD', type: 'removed' }],
+  ['SUSPECT', { label: 'CHECK', type: 'moved' }],
+  ['REWORKED', { label: 'REWORKED', type: 'success' }],
+  ['CLEARED', { label: 'CLEARED', type: 'success' }],
+];
+
+export function badgeFor(views: ViewState[]): Badge | null {
+  return BADGES.find(([view]) => views.includes(view))?.[1] ?? null;
+}
+
 export interface GateItem {
   view: ViewState;
   readable: boolean;

@@ -74,7 +74,7 @@ describe('Forge wiring', () => {
     const { recallId } = started.data;
     expect(world.kv.data.get(`recall:10000:${recallId}`)).toMatchObject({ startedBy: 'user-1', projectId: '10000' });
 
-    const onIssue = { type: 'jira:issuePanel', project: page.project, issue: { id: b.id, key: b.key } };
+    const onIssue = { type: 'jira:issueContext', project: page.project, issue: { id: b.id, key: b.key } };
     expect((await invoke('getPanel', {}, onIssue)).data.tags[0].view).toBe('HELD');
     await forge.onIssueDeleted({ issue: { id: b.id } });
     expect(world.kv.data.get(`issue:${b.id}:${recallId}`)).toMatchObject({ state: 'deleted' });
@@ -164,5 +164,77 @@ describe('daily limit', () => {
     const request = vi.spyOn(world.jira, 'request');
     expect(await invoke('searchTickets', { query: 'decision' })).toMatchObject({ ok: false, error: { code: 'jira_error' } });
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe('sidebar badge', () => {
+  const badge = (issue: { id: string; key: string }) => forge.badge({ extension: { issue } });
+  const shows = (label: string, type: string) => ({ status: { type: 'lozenge', value: { label, type } } });
+  const answer = (recallId: string, issue: { id: string }, action: string) =>
+    invoke('answer', { recallId, issueId: issue.id, action, note: 'because', requestId: `request-${issue.id}-${action}` });
+
+  async function recalled() {
+    const source = world.jira.add({ title: 'Decision' });
+    const a = world.jira.add({ title: 'A' });
+    const b = world.jira.add({ title: 'B' });
+    const mention = world.jira.add({ title: `Because of ${source.key}` });
+    const other = world.jira.add({ title: 'Unrelated' });
+    world.jira.link(source, 'Blocks', a);
+    world.jira.link(source, 'Blocks', b);
+    const { recallId } = (await invoke('startRecall', { sourceKey: source.key, wrong: 'w', instead: 'i' })).data;
+    return { source, a, b, mention, other, recallId };
+  }
+
+  it('is set by a recall, follows every answer and the live status, and clears on close', async () => {
+    const { a, b, mention, other, recallId } = await recalled();
+    expect(await badge(a)).toEqual(shows('HELD', 'removed'));
+    expect(await badge(mention)).toEqual(shows('CHECK', 'moved'));
+    expect(await badge(other)).toEqual({});
+    a.status = 'Done';
+    expect(await badge(a)).toEqual(shows('ESCAPED', 'removed'));
+
+    await answer(recallId, a, 'clear');
+    await answer(recallId, b, 'rework');
+    expect([await badge(a), await badge(b)]).toEqual([shows('CLEARED', 'success'), shows('REWORKED', 'success')]);
+    await answer(recallId, mention, 'dismiss');
+    expect(await badge(mention)).toEqual({});
+
+    const late = world.jira.add({ title: 'Late' });
+    world.jira.link(b, 'Blocks', late);
+    expect(await badge(late)).toEqual({});
+    await invoke('rescan', { recallId, requestId: 'request-rescan' });
+    expect(await badge(late)).toEqual(shows('HELD', 'removed'));
+    await answer(recallId, late, 'clear');
+    expect((await invoke('closeRecall', { recallId })).ok).toBe(true);
+    for (const issue of [a, b, mention, late]) expect(await badge(issue)).toEqual({});
+  });
+
+  it('shows the most urgent word when several recalls touch a ticket', async () => {
+    const { a, b, recallId } = await recalled();
+    await answer(recallId, a, 'clear');
+    world.jira.link(b, 'Blocks', a);
+    await invoke('startRecall', { sourceKey: b.key, wrong: 'w', instead: 'i' });
+    expect(await badge(a)).toEqual(shows('HELD', 'removed'));
+  });
+
+  it('changes nothing in Jira or storage, and works at the daily limit', async () => {
+    const { a } = await recalled();
+    world.kv.data.set(`quota:${new Date().toISOString().slice(0, 10)}:used`, DAILY_CALL_LIMIT);
+    const before = JSON.stringify([...world.kv.data]);
+    const from = world.jira.calls.length;
+    expect(await badge(a)).toEqual(shows('HELD', 'removed'));
+    expect(world.jira.calls.slice(from).map((c: any) => c.path)).toEqual(['/issue/bulkfetch']);
+    expect(JSON.stringify([...world.kv.data])).toBe(before);
+  });
+
+  it('says HELD when Jira does not answer, and never looks clear when storage fails', async () => {
+    const { a } = await recalled();
+    const down = vi.spyOn(world.jira, 'request').mockRejectedValue(Object.assign(new Error('consent'), { serviceKey: 'jira' }));
+    expect(await badge(a)).toEqual(shows('HELD', 'removed'));
+    down.mockRestore();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(world.kv, 'query').mockRejectedValue(new Error('storage down'));
+    expect(await badge(a)).toEqual(shows('NOT CHECKED', 'default'));
+    expect(await forge.badge({})).toEqual(shows('NOT CHECKED', 'default'));
   });
 });
