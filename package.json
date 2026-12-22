@@ -3,8 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "description": "Recall a wrong decision in Jira: find every ticket built on it and track each one until it is cleared or reworked.",
-  "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc -p static/main",
+    "test": "vitest run",
+    "build": "vite build",
+    "check:manifest": "node scripts/check-manifest.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run check:manifest",
+    "mock": "vite -c vite.mock.config.ts --open",
+    "mock:build": "vite build -c vite.mock.config.ts",
+    "test:browser": "npm run mock:build && node scripts/flow.mjs",
+    "shots": "npm run mock:build && node scripts/shots.mjs"
+  },
   "dependencies": {
     "@forge/api": "^8.6.1",
     "@forge/kvs": "^2.1.5",
@@ -12,8 +21,6 @@
   },
   "devDependencies": {
     "@atlaskit/tokens": "^20.17.0",
-    "@fontsource/barlow-condensed": "^5.3.1",
-    "@fontsource/big-shoulders-stencil": "^5.3.1",
     "@forge/bridge": "^7.5.1",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
@@ -27,5 +34,8 @@
     "typescript": "^5.9.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

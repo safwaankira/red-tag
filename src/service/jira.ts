@@ -245,7 +245,9 @@ export class Jira {
 
   async findInProject(projectId: string, words: string[], limit: number): Promise<IssueInfo[]> {
     const filters = words.map((w) => `summary ~ ${jqlString(`${w}*`)}`);
-    const jql = `${[`project = ${jqlString(projectId)}`, ...filters].join(' AND ')} ORDER BY updated DESC`;
+    // Unquoted, a number is read as a project id rather than as a key or a name.
+    if (!/^\d+$/.test(projectId)) throw new AppError('bad_input', 'The project is not valid. Reload the page.');
+    const jql = `${[`project = ${projectId}`, ...filters].join(' AND ')} ORDER BY updated DESC`;
     return (await this.search(jql, INFO_FIELDS, limit)).issues.map(toInfo);
   }
 
