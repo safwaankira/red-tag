@@ -23,8 +23,9 @@ If you were given an installation link, open it, choose your site, and skip to s
    forge install --product jira
    ```
 
-2. **Load a story.** Open any Jira project, choose **Red Tag** in the project navigation, then **Load a sample project story**. It lists the 14 tickets it will create before it creates them.
-3. **Recall the decision.** Press **Recall the sample decision**, check the trace, and start the recall. Answer the tickets and close it.
+2. **Add it to the project.** Open a Jira project, press **+** at the end of its tabs, choose **Apps > Red Tag**, then **Add to navigation**. Until then the page's address shows "view does not exist in this board".
+3. **Load a story.** Open the **Red Tag** tab and choose **Load a sample project story**. It lists the 14 tickets it will create before it creates them.
+4. **Recall the decision.** Press **Recall the sample decision**, check the trace, and start the recall. Answer the tickets and close it.
 
 To see the tag on a ticket, open the ticket and choose **Red Tag** from its apps button. Jira shows a new panel only after it has been opened once on that ticket. A Jira admin can use **Show for all work items** in the panel's menu to show it everywhere.
 
@@ -81,7 +82,7 @@ The app has no server of its own, sends nothing outside Atlassian, and calls no 
 ```sh
 npm run check         # types, tests, production build, manifest
 npm run mock          # every screen in a browser, against an in-memory Jira
-npm run test:browser  # the whole story, clicked through in Chrome
+npm run test:browser  # the whole story in Chrome, and every screen inside a Jira-like iframe
 npm run shots         # screenshots of every screen, light and dark, into ../shots
 ```
 

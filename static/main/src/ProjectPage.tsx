@@ -112,13 +112,6 @@ function SampleLoader({ onLoaded, onCancel }: { onLoaded: (p: SampleProgress) =>
       <p>
         This creates {issues.length} tickets in {projectKey}, in your name, labelled <code>{label}</code>. It links them and moves one to Done. Red Tag never deletes tickets, so remove them yourself when you are finished: search for the label.
       </p>
-      <ol className="plan">
-        {issues.map((i) => (
-          <li key={i.title}>
-            {i.title} <span className="small">{i.note}</span>
-          </li>
-        ))}
-      </ol>
       {error && <Problem message={error} />}
       <div className="actions">
         <Button look="primary" busy={busy} onClick={() => void load()}>
@@ -128,6 +121,16 @@ function SampleLoader({ onLoaded, onCancel }: { onLoaded: (p: SampleProgress) =>
           Cancel
         </Button>
       </div>
+      <details>
+        <summary>Show the {issues.length} tickets</summary>
+        <ol className="plan">
+          {issues.map((i) => (
+            <li key={i.title}>
+              {i.title} <span className="small">({i.note})</span>
+            </li>
+          ))}
+        </ol>
+      </details>
       <p className="sr" role="status">
         {progress ? `Created ${progress.created} of ${progress.total}` : ''}
       </p>
@@ -141,14 +144,14 @@ function List({ page, notes, onStart, onSample, onOpen }: { page: PageView; note
   const { sourceKey } = page.sample;
   return (
     <>
-      <div className="page-head">
-        <Title focus={false}>Recalls in {page.projectKey}</Title>
-        {page.canEdit && page.recalls.length > 0 && (
+      <h2 className="sr">Recalls in {page.projectKey}</h2>
+      {page.canEdit && page.recalls.length > 0 && (
+        <div className="actions">
           <Button look="primary" onClick={() => onStart()}>
             Start a recall
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {notes.map((n) => (
         <Notice key={n}>{n}</Notice>
       ))}

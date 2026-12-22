@@ -168,15 +168,18 @@ export function Field(props: { label: string; hint?: string; value: string; onCh
   );
 }
 
-/** A screen title that takes focus when the screen changes, so keyboard and screen reader users follow along. */
+/**
+ * Jira prints "Red Tag" as the page title above the app, so this is one level below it.
+ * A screen title that takes focus when the screen changes, so keyboard and screen reader users follow along.
+ */
 export function Title({ children, focus = true }: { children: ReactNode; focus?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focus) ref.current?.focus({ preventScroll: false });
   }, [focus]);
   return (
-    <h1 ref={ref} tabIndex={-1}>
+    <h2 ref={ref} className="title" tabIndex={-1}>
       {children}
-    </h1>
+    </h2>
   );
 }

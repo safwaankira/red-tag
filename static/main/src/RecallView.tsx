@@ -155,17 +155,6 @@ export function RecallView({ recallId, onBack }: { recallId: string; onBack: () 
         )}
       </div>
 
-      <dl className="why">
-        <div>
-          <dt>What was wrong</dt>
-          <dd>{data.wrong}</dd>
-        </div>
-        <div>
-          <dt>Do this instead</dt>
-          <dd>{data.instead}</dd>
-        </div>
-      </dl>
-
       <CutNotice truncated={data.truncated} />
       <UnknownNotice count={data.unknownCount} />
       {open && counts.data && counts.data.untracked > 0 && (
@@ -203,6 +192,17 @@ export function RecallView({ recallId, onBack }: { recallId: string; onBack: () 
           {message}
         </p>
       </section>
+
+      <dl className="why">
+        <div>
+          <dt>What was wrong</dt>
+          <dd>{data.wrong}</dd>
+        </div>
+        <div>
+          <dt>Do this instead</dt>
+          <dd>{data.instead}</dd>
+        </div>
+      </dl>
 
       {recall.error && <Problem message={recall.error} onRetry={() => void recall.reload()} />}
       {data.items.length === 0 && <Notice>Nothing is connected to this decision yet. Rescan after links are added.</Notice>}

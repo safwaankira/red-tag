@@ -34,6 +34,15 @@ html,
 body {
   margin: 0;
 }
+/* See frame.ts: #root scrolls, the document only reports the height of the content. */
+html {
+  overflow: hidden;
+}
+#root {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+}
 body {
   color: var(--text);
   background: var(--utility-elevation-surface-current, var(--surface));
@@ -54,14 +63,14 @@ ul,
 ol {
   list-style: none;
 }
-h1 {
-  font: var(--ds-font-heading-large, 600 24px/28px 'Atlassian Sans', ui-sans-serif, -apple-system, 'Segoe UI', sans-serif);
+.title {
+  font: var(--ds-font-heading-medium, 600 20px/24px 'Atlassian Sans', ui-sans-serif, -apple-system, 'Segoe UI', sans-serif);
   text-wrap: balance;
 }
-h1:focus {
+.title:focus {
   outline: none;
 }
-h2 {
+h2:not(.title) {
   font: var(--ds-font-heading-small, 600 16px/20px 'Atlassian Sans', ui-sans-serif, -apple-system, 'Segoe UI', sans-serif);
 }
 :focus-visible {
@@ -106,30 +115,23 @@ a.key:hover {
 /* Layout */
 .page {
   max-width: 960px;
-  padding: 8px 4px 48px;
+  padding: 4px 4px 24px;
   display: grid;
-  gap: 20px;
+  gap: 16px;
   justify-items: stretch;
 }
 .page > .btn {
   justify-self: start;
   margin-left: -12px;
 }
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 .flow {
   display: grid;
-  gap: 20px;
+  gap: 16px;
   max-width: 760px;
 }
 .flow form {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 .group {
   display: grid;
@@ -138,6 +140,10 @@ a.key:hover {
 .group .rows,
 .group .recalls {
   margin-top: 8px;
+}
+.bar {
+  display: grid;
+  gap: 8px;
 }
 .actions {
   display: flex;
@@ -240,6 +246,10 @@ input:focus-visible {
   padding: 8px 0;
   border-block: 1px solid var(--border);
 }
+.search {
+  display: flex;
+  gap: 8px;
+}
 .results {
   display: grid;
   gap: 4px;
@@ -269,12 +279,9 @@ input:focus-visible {
 }
 .plan {
   display: grid;
-  gap: 6px;
-  padding-left: 24px;
+  gap: 2px;
+  padding: 8px 0 0 28px;
   list-style: decimal;
-}
-.plan .small {
-  display: block;
 }
 
 /* Notices */
@@ -482,7 +489,7 @@ progress::-moz-progress-bar {
   flex: 1;
   min-width: 200px;
 }
-.history summary {
+summary {
   padding: 4px 0;
   font-weight: 600;
   cursor: pointer;

@@ -54,9 +54,12 @@ const work = async () => {
       for (const step of act) await step(page);
       if (then) await page.getByText(then).first().waitFor({ timeout: 8000 });
       await page.evaluate(() => document.fonts.ready);
-      const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      const extra = await page.evaluate(() => document.getElementById('root').scrollWidth - document.getElementById('root').clientWidth);
       if (extra > 0) problems.push(`${id}: scrolls sideways by ${extra}px`);
-      await page.screenshot({ path: `${out}/${id}.png`, fullPage: true });
+      // The app scrolls inside the window, so make the window as high as the content.
+      await page.setViewportSize({ width: w, height: Math.max(200, await page.evaluate(() => document.body.scrollHeight)) });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.screenshot({ path: `${out}/${id}.png` });
     } catch (e) {
       problems.push(`${id}: ${e.message.split('\n')[0]}`);
     }

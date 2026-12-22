@@ -11,7 +11,7 @@
     "check": "npm run typecheck && npm test && npm run build && npm run check:manifest",
     "mock": "vite -c vite.mock.config.ts --open",
     "mock:build": "vite build -c vite.mock.config.ts",
-    "test:browser": "npm run mock:build && node scripts/flow.mjs",
+    "test:browser": "npm run mock:build && node scripts/flow.mjs && node scripts/frame.mjs",
     "shots": "npm run mock:build && node scripts/shots.mjs"
   },
   "dependencies": {

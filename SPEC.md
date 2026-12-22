@@ -50,6 +50,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 - **A daily call limit per site**, 500, checked in one wrapper (`guard` in `src/app.ts`) before any other work. Each call claims a numbered key that can be written once, because Forge storage has no atomic increment. If the count cannot be read, the call is refused. Refused calls still start a function, so the page stops calling once it has been told.
 - **Delete events pass the limit uncounted.** They make no Jira calls, and dropping one would keep a recall open for ever.
 - **Memory is 256 MB.** Forge ignores `timeoutSeconds` for resolvers and actions, so the 15-second stop is in the code.
+- **The app scrolls itself.** Jira owns the iframe's height, `jira:projectPage` has no `viewportSize`, and on a live team-managed project content below the frame was out of reach. `static/main/src/frame.ts` scrolls inside the frame and still reports the true height, so a host that grows the frame can. `npm run test:browser` checks each screen in three kinds of host.
 - **Runtime is nodejs22.x**, as asked. Forge also supports nodejs24.x and nodejs26.x and recommends the latter.
 
 ## Acceptance

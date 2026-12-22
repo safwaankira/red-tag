@@ -17,7 +17,7 @@ interface Props {
   onStarted: (recallId: string, recallPath: string | null) => void;
 }
 
-function Picker({ onPick }: { onPick: (t: TicketView) => void }) {
+function Picker({ onPick, onCancel }: { onPick: (t: TicketView) => void; onCancel: () => void }) {
   const id = useId();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
@@ -33,7 +33,12 @@ function Picker({ onPick }: { onPick: (t: TicketView) => void }) {
       <p className="hint" id={`${id}-hint`}>
         Search this project by key or by words in the title.
       </p>
-      <input id={id} type="search" autoComplete="off" autoFocus value={text} aria-describedby={`${id}-hint`} onChange={(e) => setText(e.target.value)} />
+      <div className="search">
+        <input id={id} type="search" autoComplete="off" autoFocus value={text} aria-describedby={`${id}-hint`} onChange={(e) => setText(e.target.value)} />
+        <Button look="quiet" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
       <div aria-live="polite" className="results">
         {found.error && <Problem message={found.error} onRetry={() => void found.reload()} />}
         {!found.data && !found.error && <Skeleton lines={3} label="Searching" />}
@@ -131,26 +136,6 @@ export function StartFlow({ source: given, isSample, compact, onCancel, onStarte
             <p>You can still start the recall. Rescan after links are added and they will be caught.</p>
           </Notice>
         )}
-        {steps.map((depth) => {
-          const items = preview.tagged.filter((t) => t.depth === depth);
-          return (
-            <section key={depth} className="group">
-              <h2>
-                {plural(depth, 'step')} from the decision <span className="count">{items.length}</span>
-              </h2>
-              <PreviewList items={items} sourceKey={preview.source.key} />
-            </section>
-          );
-        })}
-        {preview.suspects.length > 0 && (
-          <section className="group">
-            <h2>
-              Only mention it <span className="count">{preview.suspects.length}</span>
-            </h2>
-            <p className="small">No link, but their text names one of these tickets. Someone checks each one during the recall.</p>
-            <PreviewList items={preview.suspects} sourceKey={preview.source.key} />
-          </section>
-        )}
         <div className="bar">
           {error && <Problem message={error} />}
           {preview.existingRecallId ? (
@@ -181,6 +166,26 @@ export function StartFlow({ source: given, isSample, compact, onCancel, onStarte
             </Button>
           </div>
         </div>
+        {steps.map((depth) => {
+          const items = preview.tagged.filter((t) => t.depth === depth);
+          return (
+            <section key={depth} className="group">
+              <h2>
+                {plural(depth, 'step')} from the decision <span className="count">{items.length}</span>
+              </h2>
+              <PreviewList items={items} sourceKey={preview.source.key} />
+            </section>
+          );
+        })}
+        {preview.suspects.length > 0 && (
+          <section className="group">
+            <h2>
+              Only mention it <span className="count">{preview.suspects.length}</span>
+            </h2>
+            <p className="small">No link, but their text names one of these tickets. Someone checks each one during the recall.</p>
+            <PreviewList items={preview.suspects} sourceKey={preview.source.key} />
+          </section>
+        )}
       </section>
     );
   }
@@ -189,14 +194,7 @@ export function StartFlow({ source: given, isSample, compact, onCancel, onStarte
     <section className={compact ? 'flow compact' : 'flow'}>
       <Title focus={!compact && source !== undefined}>Start a recall</Title>
       {!source ? (
-        <>
-          <Picker onPick={setSource} />
-          <div className="actions">
-            <Button look="quiet" onClick={onCancel}>
-              Cancel
-            </Button>
-          </div>
-        </>
+        <Picker onPick={setSource} onCancel={onCancel} />
       ) : (
         <form
           onSubmit={(e) => {
