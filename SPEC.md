@@ -45,9 +45,9 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 - **An answer can be taken back** ("Put back on hold"). The history keeps both steps.
 - **An unreadable held ticket still blocks closing.** The message says how many the viewer cannot see.
 - **The ticket view is `jira:issueContext`, and the only one.** It is in the right sidebar of every ticket without setup. The earlier `jira:issuePanel` stayed hidden on a ticket until somebody opened it there, so a held ticket looked safe. It showed the same content and was removed.
-- **The sidebar state comes from `dynamicProperties`, not an issue property.** Setting status through a property is documented for Connect apps only. The function also needs no writes, so there is no badge to go stale, fail half-way or clean up, and ESCAPED follows the live status. Atlassian's page says it runs when the panel is first expanded; [measured by a developer in December 2026](https://community.developer.atlassian.com/t/jira-issuecontext-dynamicproperties-function-is-called-3-times-per-panel-on-each-issue-open/104959), it runs on each ticket view while collapsed, and again on collapse.
+- **The sidebar state comes from `dynamicProperties`, not an issue property.** Setting status through a property is documented for Connect apps only. The function also needs no writes, so there is no badge to go stale, fail half-way or clean up, and ESCAPED follows the live status. Atlassian's page says it runs when the panel is first expanded; [measured by a developer in December 2026](https://community.developer.atlassian.com/t/jira-issuecontext-dynamicproperties-function-is-called-3-times-per-panel-on-each-issue-open/104959), it runs on each ticket view while collapsed, and again on collapse. Our live check agrees: HELD showed without opening the row.
 - **A badge failure never looks clear.** No state means no recall, so a storage failure says NOT CHECKED. If only Jira fails, it says HELD.
-- **The badge is outside the daily limit.** It reads storage and makes at most one Jira call. Counting it would take more storage calls than answering.
+- **The badge is outside the daily limit.** It reads storage and makes at most one Jira call. Counting it would take more storage calls than answering. So nothing caps these runs: the daily limit is not a full cost cap.
 - **Start works inside the ticket sidebar.** Forge documents `module` navigation for Confluence only. The link to the project page uses the address learned from a real visit, or the documented URL shape until then.
 - **Sample loading resumes.** A resolver has 25 seconds, so progress is saved per ticket and the page keeps calling until it is done.
 - **Fresh sample tickets are passed as `reconcileIssues`**, so a trace started at once does not wait for Jira's search index.
@@ -59,7 +59,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 
 ## Acceptance
 
-"Tested" means automated tests or the mock in a browser. On 22 December 2026 the sample, the trace (4 against 8), a recall, an answer and scrolling also worked on a live team-managed project. The sidebar state has not been tried live yet.
+"Tested" means automated tests or the mock in a browser. On 22 December 2026 the sample, the trace (4 against 8), a recall, an answer, scrolling, the Rovo agent and HELD in the collapsed sidebar row also worked on a live team-managed project, with the development version. Other sidebar states, closing a recall, a second person and a company-managed project have not been confirmed live.
 
 | Requirement | Status |
 | --- | --- |
@@ -77,11 +77,11 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 | Edit permission checked before every change | Tested |
 | User and project taken from Forge context | Tested with mocked Forge packages |
 | 429 with Retry-After, pagination | Tested; not under real limits |
-| Sample on sites with other issue and link types | Tested on two shapes; not on real team-managed or company-managed projects |
-| Sidebar state: every state, several recalls, close, failures | Tested; whether Jira shows it before the row is expanded needs a live check |
+| Sample on sites with other issue and link types | Tested on two shapes; live on one team-managed project, not on a company-managed one |
+| Sidebar state: every state, several recalls, close, failures | Tested; HELD confirmed live with the row collapsed |
 | Project page, and ticket sidebar at 300 px, light and dark | Checked in screenshots of the mock |
 | Keyboard use and focus | Main path tested in the browser; no screen reader test |
-| Rovo agent and its three actions | Actions tested; the agent's answers are not |
+| Rovo agent and its three actions | Actions tested; the agent worked live. Its wording comes from Rovo and is not covered by a test |
 | Manifest | Valid against Forge's schema; `forge lint` finds no issues |
 | Bundles with Forge's bundler | Checked locally |
 | Deploy and install on a fresh site | Done in the development environment |
@@ -91,4 +91,4 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 1. The wording of new links: "SHOP-3 blocks SHOP-4", not the reverse. The trace is the same either way.
 2. "See the whole recall" from a ticket, before and after opening the project page.
 3. The first use by a person who has not yet allowed the app access.
-4. The Rovo agent reading a ticket key from the page it is opened on.
+4. The Rovo agent reading a ticket key from the page it is opened on, without the key in the question.
