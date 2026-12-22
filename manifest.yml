@@ -89,7 +89,6 @@ permissions:
     - read:jira-user
     - storage:app
 app:
-  # PLACEHOLDER: replaced by `atlas-forge register`. This is not a real app id.
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/438462d4-a4e3-4ed7-aeaf-88bb0ce5e013
   runtime:
     name: nodejs22.x
