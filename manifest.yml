@@ -1,0 +1,95 @@
+modules:
+  jira:projectPage:
+    - key: red-tag-project-page
+      title: Red Tag
+      resource: main
+      resolver:
+        function: resolver
+      icon: resource:main;icons/red-tag.svg
+  jira:issuePanel:
+    - key: red-tag-issue-panel
+      title: Red Tag
+      resource: main
+      resolver:
+        function: resolver
+      icon: resource:main;icons/red-tag.svg
+  rovo:agent:
+    - key: red-tag-agent
+      name: Red Tag
+      description: Tells you whether a ticket is built on a decision that has been recalled, and what is built on a ticket.
+      icon: resource:main;icons/red-tag.svg
+      prompt: resource:agent-prompts;red-tag.txt
+      conversationStarters:
+        - Is this ticket safe to work on?
+        - Which recalls are open in this project?
+        - What is built on this ticket?
+      actions:
+        - check-ticket
+        - list-open-recalls
+        - trace-ticket
+  action:
+    - key: check-ticket
+      name: Check a ticket
+      function: check-ticket
+      actionVerb: GET
+      description: Checks whether one Jira ticket is safe to work on, meaning whether an open recall touches it. Read-only.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: true
+          description: The key of the Jira ticket to check, such as ABC-123
+    - key: list-open-recalls
+      name: List open recalls
+      function: list-open-recalls
+      actionVerb: GET
+      description: Lists the open recalls in one Jira project, with how many tickets have an answer. Read-only.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The key of the Jira project to look in, such as ABC
+    - key: trace-ticket
+      name: Trace a ticket
+      function: trace-ticket
+      actionVerb: GET
+      description: Finds every ticket built on one Jira ticket and says why each is included. Read-only; it does not start a recall.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: true
+          description: The key of the Jira ticket to trace from, such as ABC-123
+  trigger:
+    - key: issue-deleted
+      function: issue-deleted
+      events:
+        - avi:jira:deleted:issue
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: check-ticket
+      handler: index.checkTicket
+    - key: list-open-recalls
+      handler: index.listOpenRecalls
+    - key: trace-ticket
+      handler: index.traceTicket
+    - key: issue-deleted
+      handler: index.onIssueDeleted
+resources:
+  - key: main
+    path: static/main/build
+  - key: agent-prompts
+    path: prompts
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+app:
+  # PLACEHOLDER: replaced by `atlas-forge register`. This is not a real app id.
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
