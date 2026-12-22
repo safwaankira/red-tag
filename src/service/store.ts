@@ -4,9 +4,10 @@ import { AppError } from './errors';
 /** The few key-value operations the app needs. Forge KVS in production, a Map in tests. */
 export interface KV {
   get<T>(key: string): Promise<T | undefined>;
-  set(key: string, value: unknown): Promise<void>;
+  /** With `ttlDays`, storage removes the key by itself some time after that. */
+  set(key: string, value: unknown, ttlDays?: number): Promise<void>;
   /** Returns false when the key already exists. */
-  setIfAbsent(key: string, value: unknown): Promise<boolean>;
+  setIfAbsent(key: string, value: unknown, ttlDays?: number): Promise<boolean>;
   delete(key: string): Promise<void>;
   batchGet<T>(keys: string[]): Promise<Map<string, T>>;
   batchSet(items: Array<{ key: string; value: unknown }>): Promise<void>;

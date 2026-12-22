@@ -2,6 +2,7 @@ import type { Api, Result } from './shared';
 import { AppError } from './service/errors';
 import { Jira, type Requester } from './service/jira';
 import { Recalls, type Ctx, type Deps } from './service/recalls';
+import { Quota } from './service/quota';
 import { Rovo } from './service/rovo';
 import { Sample } from './service/sample';
 import { Store, type KV } from './service/store';
@@ -20,6 +21,17 @@ export function createApp(platform: Platform) {
   const deps: Deps = { jira: new Jira(request, { sleep, remainingMs }), store: new Store(kv, now, sleep), now, newId };
   const recalls = new Recalls(deps);
   const sample = new Sample(deps);
+  const quota = new Quota(kv, now);
+
+  /**
+   * Every entry point goes through here. A person's call is counted, or refused before any
+   * work starts, so a refused call has changed nothing. Jira's own events are not counted:
+   * they make no Jira calls, and dropping one would keep a recall open for ever.
+   */
+  const guard = async <T>(kind: 'call' | 'event', work: () => Promise<T>): Promise<T> => {
+    if (kind === 'call') await quota.spend();
+    return work();
+  };
 
   const handlers: { [K in keyof Api]: (ctx: Ctx, payload: any) => Promise<Api[K]['out']> } = {
     getPage: (ctx) => recalls.page(ctx),
@@ -35,7 +47,7 @@ export function createApp(platform: Platform) {
     samplePlan: async (ctx) => sample.plan(ctx),
     loadSample: (ctx) => sample.load(ctx, remainingMs),
   };
-  return { recalls, handlers, rovo: (ctx: Pick<Ctx, 'defaultPagePath'>) => new Rovo(deps, recalls, ctx) };
+  return { guard, recalls, handlers, rovo: (ctx: Pick<Ctx, 'defaultPagePath'>) => new Rovo(deps, recalls, ctx) };
 }
 
 /** Forge must see this error itself: it is how the person gets asked to allow access. */

@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'already_answered'
   | 'not_allowed'
   | 'setup'
+  | 'daily_limit'
   | 'unexpected';
 
 /** An expected failure with a message that is safe and useful to show the user. */

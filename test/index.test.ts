@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeJira, MemoryKV } from '../mock/fake-jira';
+import { DAILY_CALL_LIMIT, LIMIT_MESSAGE } from '../src/service/quota';
 
-const world = vi.hoisted(() => ({ jira: undefined as any, kv: undefined as any, users: [] as string[], apps: 0 }));
+const world = vi.hoisted(() => ({ jira: undefined as any, kv: undefined as any, users: [] as string[], apps: 0, remaining: 25_000, ttls: [] as unknown[] }));
 
 vi.mock('@forge/api', async (original) => ({
   ...(await original<object>()),
@@ -12,7 +13,7 @@ vi.mock('@forge/api', async (original) => ({
       throw new Error('asApp must never be used');
     },
   },
-  getAppContext: () => ({ appAri: { appId: 'app-id' }, environmentAri: { environmentId: 'env-id' }, invocationRemainingTimeInMillis: () => 25_000 }),
+  getAppContext: () => ({ appAri: { appId: 'app-id' }, environmentAri: { environmentId: 'env-id' }, invocationRemainingTimeInMillis: () => world.remaining }),
 }));
 
 vi.mock('@forge/kvs', () => ({
@@ -20,7 +21,8 @@ vi.mock('@forge/kvs', () => ({
   kvs: {
     get: (k: string) => world.kv.get(k),
     delete: (k: string) => world.kv.delete(k),
-    async set(k: string, v: unknown, options?: { keyPolicy?: string }) {
+    async set(k: string, v: unknown, options?: { keyPolicy?: string; ttl?: unknown }) {
+      if (k.startsWith('quota:')) world.ttls.push(options?.ttl);
       if (options?.keyPolicy !== 'FAIL_IF_EXISTS') return world.kv.set(k, v);
       if (!(await world.kv.setIfAbsent(k, v))) throw Object.assign(new Error('exists'), { code: 'KEY_CONFLICT' });
     },
@@ -51,7 +53,10 @@ const page = { type: 'jira:projectPage', project: { id: '10000', key: 'SHOP', ty
 const invoke = (functionKey: string, payload: object, extension: object = page) =>
   forge.handler({ call: { functionKey, payload }, context: { accountId: 'intruder', extension } } as any, { principal: { accountId: 'user-1' } }) as Promise<any>;
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  world.remaining = 25_000;
+  world.ttls = [];
   world.jira = new FakeJira();
   world.kv = new MemoryKV();
 });
@@ -86,6 +91,78 @@ describe('Forge wiring', () => {
     expect(await forge.checkTicket({ issueKey: a.key })).toMatchObject({ ok: true, data: { found: true } });
     expect(await forge.traceTicket({ issueKey: a.key })).toMatchObject({ ok: true, data: { foundByFullTrace: 0 } });
     expect(await forge.listOpenRecalls({ projectKey: 'SHOP' })).toMatchObject({ ok: true, data: { openRecallCount: 0 } });
-    expect(world.kv.data.size).toBe(0);
+    expect([...world.kv.data.keys()].filter((k) => !k.startsWith('quota:'))).toEqual([]);
+  });
+});
+
+describe('daily limit', () => {
+  const refused = { ok: false, error: { code: 'daily_limit', message: LIMIT_MESSAGE } };
+  const at = (iso: string) => vi.useFakeTimers({ toFake: ['Date'], now: new Date(iso) });
+  const used = (n: number, day = '2026-12-22') => world.kv.data.set(`quota:${day}:used`, n);
+  const rest = () => JSON.stringify([...world.kv.data].filter(([k]: any) => !k.startsWith('quota:')));
+
+  it('allows exactly 500 calls, across resolvers and Rovo actions, then refuses every one before Jira', async () => {
+    at('2026-12-22T10:00:00Z');
+    const a = world.jira.add({ title: 'Decision' });
+    expect(DAILY_CALL_LIMIT).toBe(500);
+    for (let i = 0; i < 499; i += 1) await invoke('samplePlan', {});
+    expect(await forge.checkTicket({ issueKey: a.key })).toMatchObject({ ok: true });
+
+    const request = vi.spyOn(world.jira, 'request');
+    const names = ['getPage', 'searchTickets', 'preview', 'startRecall', 'getRecall', 'getCounts', 'answer', 'rescan', 'closeRecall', 'getPanel', 'samplePlan', 'loadSample'];
+    for (const name of names) expect(await invoke(name, { sourceKey: a.key, wrong: 'w', instead: 'i' })).toEqual(refused);
+    for (const action of [forge.checkTicket, forge.listOpenRecalls, forge.traceTicket]) expect(await action({ issueKey: a.key, projectKey: 'SHOP' })).toEqual(refused);
+    expect(request).not.toHaveBeenCalled();
+    expect(rest()).toBe('[]');
+    expect(new Set(world.ttls.map((t) => JSON.stringify(t)))).toEqual(new Set(['{"value":2,"unit":"DAYS"}']));
+  });
+
+  it('starts again at 00:00 UTC and not a moment before', async () => {
+    at('2026-12-22T23:59:59.999Z');
+    used(DAILY_CALL_LIMIT);
+    expect(await invoke('getPage', {})).toEqual(refused);
+    vi.setSystemTime(new Date('2026-12-23T00:00:00Z'));
+    expect((await invoke('getPage', {})).ok).toBe(true);
+    expect(world.kv.data.get('quota:2026-12-23:used')).toBe(1);
+  });
+
+  it('never lets overlapping calls through past the limit', async () => {
+    at('2026-12-22T10:00:00Z');
+    used(DAILY_CALL_LIMIT - 5);
+    const results = await Promise.all(Array.from({ length: 20 }, () => invoke('samplePlan', {})));
+    expect(results.filter((r) => r.ok)).toHaveLength(5);
+  });
+
+  it('leaves an open recall whole at the limit, still hears deletions, and carries on the next day', async () => {
+    at('2026-12-22T10:00:00Z');
+    const a = world.jira.add({ title: 'Decision' });
+    const b = world.jira.add({ title: 'Built on it' });
+    world.jira.link(a, 'Blocks', b);
+    used(DAILY_CALL_LIMIT - 1);
+    const { recallId } = (await invoke('startRecall', { sourceKey: a.key, wrong: 'w', instead: 'i' })).data;
+    const before = rest();
+    const answer = { recallId, issueId: b.id, action: 'clear', note: 'n', requestId: 'request-1' };
+    expect(await invoke('answer', answer)).toEqual(refused);
+    expect(await invoke('closeRecall', { recallId })).toEqual(refused);
+    expect(rest()).toBe(before);
+    await forge.onIssueDeleted({ issue: { id: b.id } });
+    expect(world.kv.data.get(`issue:${b.id}:${recallId}`)).toMatchObject({ state: 'deleted' });
+    vi.setSystemTime(new Date('2026-12-23T00:00:00Z'));
+    expect((await invoke('getRecall', { recallId })).data.items).toHaveLength(1);
+  });
+
+  it('refuses the call, before Jira, when the count cannot be read', async () => {
+    const request = vi.spyOn(world.jira, 'request');
+    vi.spyOn(world.kv, 'get').mockRejectedValue(new Error('storage down'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await invoke('getPage', {})).toMatchObject({ ok: false, error: { code: 'unexpected' } });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('stops asking Jira once 15 of the 25 seconds are gone', async () => {
+    world.remaining = 10_000;
+    const request = vi.spyOn(world.jira, 'request');
+    expect(await invoke('searchTickets', { query: 'decision' })).toMatchObject({ ok: false, error: { code: 'jira_error' } });
+    expect(request).not.toHaveBeenCalled();
   });
 });

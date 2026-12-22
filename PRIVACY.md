@@ -7,7 +7,7 @@ Red Tag runs entirely on Atlassian Forge. It has no servers, analytics or third-
 - **Recalls:** the decision ticket's id and key, the project id, the "what was wrong" and "what to do instead" text, who started and closed it (Atlassian account ids), and dates.
 - **Tickets in a recall:** each ticket's id and key, its state, the chain of ticket ids, keys and link wording that explains it, and any answer (account id, date, note).
 - **History:** who did what and when, with the note.
-- **Housekeeping:** the address of the project page, the ids and keys of sample tickets, and short-lived locks.
+- **Housekeeping:** the address of the project page, the ids and keys of sample tickets, short-lived locks, and a count of the day's calls, which does not say who made them.
 
 ## What is not stored
 

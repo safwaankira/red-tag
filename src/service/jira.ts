@@ -124,6 +124,7 @@ export class Jira {
   /** Runs a request as the current user. Waits out 429s when the time left allows it. */
   private async call(path: Route, init?: { method?: string; body?: unknown }): Promise<HttpResponse> {
     for (let attempt = 0; ; attempt += 1) {
+      if (this.opts.remainingMs() <= 0) throw new AppError('jira_error', 'Jira took too long to answer, so Red Tag stopped. Try again.');
       const res = await this.request(path, {
         method: init?.method ?? 'GET',
         headers: { Accept: 'application/json', ...(init?.body === undefined ? {} : { 'Content-Type': 'application/json' }) },

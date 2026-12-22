@@ -11,13 +11,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Once the site's daily limit is reached, stop calling until the next UTC day: each call costs. */
+let limited: { until: number; message: string } | undefined;
+const DAY_MS = 86_400_000;
+
 export async function call<K extends keyof Api>(name: K, payload: Api[K]['in']): Promise<Api[K]['out']> {
+  if (limited && Date.now() < limited.until) throw new ApiError('daily_limit', limited.message);
   let result: Result<Api[K]['out']>;
   try {
     result = (await invoke(name, payload as Record<string, unknown>)) as unknown as Result<Api[K]['out']>;
   } catch {
     throw new ApiError('offline', 'Red Tag could not reach Jira. Check your connection and try again.');
   }
+  if (!result.ok && result.error.code === 'daily_limit') limited = { until: (Math.floor(Date.now() / DAY_MS) + 1) * DAY_MS, message: result.error.message };
   if (!result.ok) throw new ApiError(result.error.code, result.error.message);
   return result.data;
 }

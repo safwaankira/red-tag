@@ -2,10 +2,11 @@
  * Browser stand-in for @forge/bridge. It runs the real resolver code against the in-memory
  * Jira, so every number and sentence on the mock screens is computed, not typed in.
  *
- * ?scene=empty|sample|recall|answered|closed|limited|error|slow  &surface=page|panel
+ * ?scene=empty|sample|recall|answered|closed|limited|error|quota|slow  &surface=page|panel
  * &issue=<sample ticket id, such as api>  &path=/recall/open  &theme=light|dark
  */
 import { createApp, settle } from '../src/app';
+import { DAILY_CALL_LIMIT } from '../src/service/quota';
 import type { Ctx } from '../src/service/recalls';
 import type { SampleRecord } from '../src/service/sample';
 import type { Api } from '../src/shared';
@@ -35,7 +36,8 @@ let samples: SampleRecord['issues'] = {};
 const seeded = (async () => {
   jira.add({ title: 'Set up the shop repository', status: 'Done' });
   jira.add({ title: 'Agree on the release calendar' });
-  if (scene === 'empty') return;
+  if (scene === 'quota') await kv.set('quota:2026-12-21:used', DAILY_CALL_LIMIT);
+  if (scene === 'empty' || scene === 'quota') return;
   const { sourceKey } = await app.handlers.loadSample(base, {});
   samples = ((await kv.get<SampleRecord>('sample:10000')) as SampleRecord).issues;
   if (scene === 'sample') return;
@@ -68,7 +70,7 @@ export async function invoke(name: keyof Api, payload: unknown) {
   if (scene === 'error') return { ok: false, error: { code: 'rate_limited', message: 'Jira is limiting requests right now. Try again in 30 seconds.' } };
   await new Promise((r) => setTimeout(r, 60));
   const issue = panelIssue && samples[panelIssue];
-  return settle<unknown>(name, () => app.handlers[name]({ ...base, ...(issue ? { issueId: issue.id } : {}) }, payload));
+  return settle<unknown>(name, () => app.guard<unknown>('call', () => app.handlers[name]({ ...base, ...(issue ? { issueId: issue.id } : {}) }, payload)));
 }
 
 export const view = {

@@ -18,7 +18,7 @@ If you were given an installation link, open it, choose your site, and skip to s
    ```sh
    npm ci && npm run build
    forge login
-   forge register "Red Tag"   # replaces the placeholder app id in manifest.yml
+   forge register "Red Tag"   # replaces the app id in manifest.yml with your own
    forge deploy
    forge install --product jira
    ```
@@ -65,6 +65,8 @@ The app has no server of its own, sends nothing outside Atlassian, and calls no 
 
 ## Limits
 
+- **500 calls a day on each site.** Opening a Red Tag screen, pressing a button and asking the agent each use one or more calls. After that, Red Tag says "Red Tag has reached today's free limit on this site. It resets at 00:00 UTC." A refused call changes nothing, and open recalls stay as they are. This keeps hosting costs down. Forge storage belongs to one installation, so the limit is per site, not a total across all sites. The number is `DAILY_CALL_LIMIT` in `src/service/quota.ts`.
+- Red Tag gives up on a slow Jira after about 15 seconds and asks you to try again.
 - 4 steps and 200 tickets per trace, and 50 mentions per scan.
 - Links are followed in both directions and "relates to" counts, so a loosely linked project gives a wide trace. That is deliberate: clearing a ticket is quicker than missing one.
 - Jira may leave out links to tickets you cannot see. Those cannot be counted, so the hidden count is a minimum.

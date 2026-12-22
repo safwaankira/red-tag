@@ -31,6 +31,7 @@ mock              In-memory Jira and KVS, shared by the tests and the mock page
 | `issue:{issue}:{recall}` | One ticket in one recall: state, evidence path, answer |
 | `hist:{recall}:{event}` | One history entry, written once |
 | `open:{issue}` | The open recall of a decision, written only if absent |
+| `quota:{day}:{n}` | One per counted call that day, written only if absent; removed after 2 days |
 | `lock:…`, `page:{project}`, `sample:{project}` | Housekeeping |
 
 Each ticket has its own key, so a value never nears the 240 KiB limit and two people answering different tickets do not overwrite each other. The recall is saved last, so a start that dies half-way leaves nothing visible and the next try reuses its id.
@@ -46,6 +47,9 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 - **Start works inside the issue panel.** Forge documents `module` navigation for Confluence only. The link to the project page uses the address learned from a real visit, or the documented URL shape until then.
 - **Sample loading resumes.** A resolver has 25 seconds, so progress is saved per ticket and the page keeps calling until it is done.
 - **Fresh sample tickets are passed as `reconcileIssues`**, so a trace started at once does not wait for Jira's search index.
+- **A daily call limit per site**, 500, checked in one wrapper (`guard` in `src/app.ts`) before any other work. Each call claims a numbered key that can be written once, because Forge storage has no atomic increment. If the count cannot be read, the call is refused. Refused calls still start a function, so the page stops calling once it has been told.
+- **Delete events pass the limit uncounted.** They make no Jira calls, and dropping one would keep a recall open for ever.
+- **Memory is 256 MB.** Forge ignores `timeoutSeconds` for resolvers and actions, so the 15-second stop is in the code.
 - **Runtime is nodejs22.x**, as asked. Forge also supports nodejs24.x and nodejs26.x and recommends the latter.
 
 ## Acceptance
@@ -63,6 +67,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 | Close refused on the server while anything is open | Tested |
 | Rescan and "Caught later" | Tested |
 | Append-only history | Tested |
+| Daily limit: at the limit, overlapping calls, reset at 00:00 UTC | Tested |
 | Double clicks: start, answer, sample | Tested |
 | Edit permission checked before every change | Tested |
 | User and project taken from Forge context | Tested with mocked Forge packages |
@@ -71,7 +76,7 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 | Project page and issue panel, light and dark, 350 px | Checked in screenshots of the mock |
 | Keyboard use and focus | Main path tested in the browser; no screen reader test |
 | Rovo agent and its three actions | Actions tested; the agent's answers are not |
-| Manifest | Valid against Forge's schema; `forge lint` needs a login and has not run |
+| Manifest | Valid against Forge's schema; `forge lint` finds no issues |
 | Bundles with Forge's bundler | Checked locally |
 | Deploy and install on a fresh site | Not done: needs an account |
 

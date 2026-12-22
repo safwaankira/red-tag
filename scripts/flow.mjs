@@ -62,6 +62,10 @@ try {
   await button('Back to all recalls').click();
   await page.locator('.is-closed').waitFor();
   check(true, 'the closed recall is in the list');
+  await page.goto('http://localhost:5197/?scene=quota');
+  await see("Red Tag has reached today's free limit on this site. It resets at 00:00 UTC.");
+  check(true, 'the daily limit is explained');
+
   check(errors.length === 0, 'no page errors');
 } catch (e) {
   console.error(e.message.split('\n').slice(0, 4).join('\n'), errors);

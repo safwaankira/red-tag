@@ -8,12 +8,14 @@ import type { Ctx } from './service/recalls';
 import { AppError } from './service/errors';
 import type { KV } from './service/store';
 
+const ttl = (value: number) => ({ ttl: { value, unit: 'DAYS' as const } });
+
 const kv: KV = {
   get: (key) => kvs.get(key),
-  set: (key, value) => kvs.set(key, value),
-  async setIfAbsent(key, value) {
+  set: (key, value, ttlDays) => kvs.set(key, value, ttlDays ? ttl(ttlDays) : undefined),
+  async setIfAbsent(key, value, ttlDays) {
     try {
-      await kvs.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS' });
+      await kvs.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS', ...(ttlDays ? ttl(ttlDays) : {}) });
       return true;
     } catch (error) {
       if ((error as { code?: string }).code === 'KEY_CONFLICT') return false;
@@ -44,13 +46,19 @@ const kv: KV = {
 
 const request: Requester = (path, init) => api.asUser().requestJira(path, init);
 
+/**
+ * Forge stops a resolver or action after 25 seconds and the manifest cannot shorten that.
+ * Holding back 10 makes the app give up on Jira after 15, with time left to answer cleanly.
+ */
+const HELD_BACK_MS = 10_000;
+
 const app = createApp({
   request,
   kv,
   now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   newId: () => crypto.randomUUID(),
-  remainingMs: () => getAppContext().invocationRemainingTimeInMillis(),
+  remainingMs: () => getAppContext().invocationRemainingTimeInMillis() - HELD_BACK_MS,
 });
 
 const PAGE_PATH = /^\/jira\/[A-Za-z0-9/_-]*\/apps\/[A-Za-z0-9-]+\/[A-Za-z0-9-]+/;
@@ -87,16 +95,16 @@ function toCtx(context: Record<string, any>): Ctx {
 
 const resolver = new Resolver();
 for (const name of Object.keys(app.handlers) as Array<keyof Api>) {
-  resolver.define(name, ({ payload, context }) => settle<unknown>(name, () => app.handlers[name](toCtx(context), payload ?? {})));
+  resolver.define(name, ({ payload, context }) => settle<unknown>(name, () => app.guard('call', async () => app.handlers[name](toCtx(context), payload ?? {}))));
 }
 export const handler = resolver.getDefinitions();
 
 const rovo = app.rovo({ defaultPagePath: defaultPagePath('software') });
-export const checkTicket = (payload: any) => settle('check-ticket', () => rovo.checkTicket(payload));
-export const listOpenRecalls = (payload: any) => settle('list-open-recalls', () => rovo.listOpen(payload));
-export const traceTicket = (payload: any) => settle('trace-ticket', () => rovo.traceTicket(payload));
+export const checkTicket = (payload: any) => settle('check-ticket', () => app.guard('call', () => rovo.checkTicket(payload)));
+export const listOpenRecalls = (payload: any) => settle('list-open-recalls', () => app.guard('call', () => rovo.listOpen(payload)));
+export const traceTicket = (payload: any) => settle('trace-ticket', () => app.guard('call', () => rovo.traceTicket(payload)));
 
 export const onIssueDeleted = async (event: { issue?: { id?: string } }) => {
   const id = event.issue?.id;
-  if (id && /^\d+$/.test(String(id))) await app.recalls.issueDeleted(String(id));
+  if (id && /^\d+$/.test(String(id))) await app.guard('event', () => app.recalls.issueDeleted(String(id)));
 };
