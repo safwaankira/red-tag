@@ -25,6 +25,7 @@ It is an Atlassian Forge app for Jira Cloud, for the engineering lead who revers
 - **Confirmed by hand on a live site:**
   - On a team-managed project, with the development version: the sample, the trace, starting a recall, an answer, HELD in the sidebar and the Rovo agent.
   - On a company-managed project, with the production version: loading the sample; the trace (Jira shows 4 linked tickets, Red Tag finds 8, down to 4 steps); starting a recall; the recall refusing to close while tickets were open; HELD in the sidebar of ticket 9 and its opened tag; the Rovo agent answering "Not safe to work on as written" for that ticket; answering all 9 tickets, as reworked or not related; and closing the recall.
+  - On a brand-new Jira Cloud site, installed through the public install link, with the production version, on a team-managed Kanban project created after the install, in dark mode: the Red Tag tab already in the project, with no "+" step and no extra permission prompt; loading the sample; the trace (4 against 8); starting a recall; the recall refusing to close; and HELD in the sidebar row of ticket 9, which opened correctly.
 - **Not confirmed live:** the other sidebar states, a second person with fewer permissions, a screen reader, and the erasing of a closed account. All but the screen reader are covered by automated tests to some extent; [SPEC.md](SPEC.md) says how far.
 
 ## How judges can test it
@@ -32,10 +33,10 @@ It is an Atlassian Forge app for Jira Cloud, for the engineering lead who revers
 Use a new, empty Jira project if you can, so that the ticket numbers match. You need permission to create, edit and link tickets.
 
 1. **Install.** Use the install link at the top of this page and choose your site. To run your own copy instead, see [Install from source](#install-from-source).
-2. **Add it to the project.** Open the project, press **+** at the end of its tabs, choose **Apps > Red Tag**, then **Add to navigation**. Until then the page's address shows "view does not exist in this board".
+2. **Add it to the project.** Open the project. If the **Red Tag** tab is already there, as it is in projects created after installing, go straight to step 3. Otherwise press **+** at the end of the tabs, choose **Apps > Red Tag**, then **Add to navigation**. Until then the page's address shows "view does not exist in this board".
 3. **Load a story.** Open the **Red Tag** tab, allow access if Jira asks, and choose **Load a sample project story**. It lists the 14 tickets it will create before it creates them.
 4. **Recall the decision.** Press **Recall the sample decision**, then **Trace what is built on it**. Jira shows 4 linked tickets; Red Tag finds 8. Press **Start the recall**.
-5. **See it on a ticket.** Open ticket 9 of the project, "Bring back abandoned carts after sign-in". The right sidebar says **HELD** beside **Red Tag**. Expand the row to see why, and answer. Collapse it and the state updates.
+5. **See it on a ticket.** Open ticket 9 of the project, "Bring back abandoned carts after sign-in". Scroll down the right sidebar to the **Red Tag** row, which says **HELD**. Expand the row to see why, and answer. Collapse it and the state updates.
 6. **Ask Rovo.** Open Rovo chat, pick **Red Tag**, and ask "Is SHOP-9 safe to work on?" with your own key. This needs Rovo on the site.
 7. **Close it.** Back in the tab, answer the other tickets. **Close recall** stays disabled until every ticket has an answer.
 
