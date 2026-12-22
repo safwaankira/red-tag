@@ -2,6 +2,14 @@
 
 Red Tag recalls a wrong decision in Jira like a faulty product: it finds every ticket built on it, tags each one, and stays open until every one is cleared or reworked.
 
+**[Watch the 68-second demo](https://youtu.be/2lr8mTMVxdg)** · **[Devpost entry](https://devpost.com/software/red-tag-5pxhzy)**
+
+[![Jira shows 4 linked tickets. Red Tag found 8.](docs/trace.jpg)](https://youtu.be/2lr8mTMVxdg)
+
+| ![A Jira ticket's sidebar with a red HELD tag saying what was wrong, what to do instead and why the ticket is included](docs/held-tag.jpg) | ![The Rovo agent answering that WEB-9 is not safe to work on as written, and why](docs/rovo-agent.jpg) |
+| --- | --- |
+| The hold is on the ticket itself | The Rovo agent answers from the same record. It can only read. |
+
 It is an Atlassian Forge app for Jira Cloud, for the engineering lead who reverses a technical decision mid-project and has to stop people building on the old one. Entry for Codegeist 2026, Apps for Software Teams, with a Rovo agent.
 
 - **Trace.** From the decision ticket, it follows links, sub-tasks and children up to 4 steps out, and says why each ticket is included: "SHOP-3 blocks SHOP-4, which has sub-task SHOP-8".
