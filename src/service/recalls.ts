@@ -4,6 +4,7 @@ import type { Step, TracedIssue } from '../core/types';
 import type { HistoryItem, LiveCounts, PageView, PanelView, PathStep, Preview, PreviewItem, RecallItem, RecallView, TicketView } from '../shared';
 import { AppError } from './errors';
 import type { IssueInfo, Jira } from './jira';
+import { FORMER_USER } from './privacy';
 import type { SampleRecord } from './sample';
 import type { Entry, HistoryEvent, Recall, Store } from './store';
 import { liveTrace, type LiveTrace } from './tracer';
@@ -53,6 +54,12 @@ const pathIds = (entries: Array<{ path: Step[] }>) => entries.flatMap((e) => e.p
 
 export class Recalls {
   constructor(private readonly deps: Deps) {}
+
+  /** Looks up names, which are never stored. An erased id must not reach Jira: it is not a real one. */
+  private async people(ids: Array<string | null | undefined>) {
+    const names = await this.deps.jira.names(ids.filter((id): id is string => Boolean(id) && id !== FORMER_USER));
+    return (id: string | null | undefined) => (id === FORMER_USER ? 'A former user' : id ? (names[id] ?? UNKNOWN_PERSON) : 'Jira');
+  }
 
   // ---- permissions ----
 
@@ -111,9 +118,9 @@ export class Recalls {
     const recalls = values.sort((a, b) => b.startedAt - a.startedAt);
     const entries = new Map(await Promise.all(recalls.map(async (r) => [r.id, await store.entriesOf(r)] as const)));
     const openIds = recalls.filter((r) => r.status === 'open').flatMap((r) => (entries.get(r.id) ?? []).filter((e) => e.state === 'held').map((e) => e.issueId));
-    const [infos, names] = await Promise.all([
+    const [infos, who] = await Promise.all([
       jira.infos([...new Set([...recalls.map((r) => r.sourceId), ...openIds])]),
-      jira.names(recalls.map((r) => r.startedBy)),
+      this.people(recalls.map((r) => r.startedBy)),
     ]);
     const visible = recalls.filter((r) => infos.has(r.sourceId));
     const sampleSource = sample?.done ? sample.issues.decision?.key : undefined;
@@ -130,7 +137,7 @@ export class Recalls {
           status: r.status,
           source: ticket(infos.get(r.sourceId) as IssueInfo),
           wrong: r.wrong,
-          startedBy: names[r.startedBy] ?? UNKNOWN_PERSON,
+          startedBy: who(r.startedBy),
           startedAt: r.startedAt,
           ...(r.closedAt ? { closedAt: r.closedAt } : {}),
           total: list.length,
@@ -280,11 +287,10 @@ export class Recalls {
       store.history(recall.id),
       this.canEditProject(ctx.project.id),
     ]);
-    const [infos, names] = await Promise.all([
+    const [infos, who] = await Promise.all([
       jira.infos([...new Set([...entries.map((e) => e.issueId), ...pathIds(entries)])]),
-      jira.names([recall.startedBy, recall.closedBy, ...events.map((e) => e.by), ...entries.map((e) => e.answer?.by)].filter((x): x is string => Boolean(x))),
+      this.people([recall.startedBy, recall.closedBy, ...events.map((e) => e.by), ...entries.map((e) => e.answer?.by)]),
     ]);
-    const who = (id: string | null | undefined) => (id ? (names[id] ?? UNKNOWN_PERSON) : 'Jira');
 
     const items: RecallItem[] = entries.map((e) => {
       const info = infos.get(e.issueId);
@@ -489,7 +495,7 @@ export class Recalls {
     const infos = await jira.infos([...new Set([issueId, ...pairs.map((p) => p.recall.sourceId), ...pathIds(pairs.map((p) => p.entry))])]);
     const issue = infos.get(issueId);
     if (!issue) throw new AppError('not_found', 'You do not have access to this ticket.');
-    const names = await jira.names(pairs.flatMap((p) => [p.recall.startedBy, ...(p.entry.answer ? [p.entry.answer.by] : [])]));
+    const who = await this.people(pairs.flatMap((p) => [p.recall.startedBy, ...(p.entry.answer ? [p.entry.answer.by] : [])]));
     const projectKey = (key: string) => key.slice(0, key.lastIndexOf('-'));
 
     const tags = await Promise.all(
@@ -499,12 +505,12 @@ export class Recalls {
           recallId: recall.id,
           view: viewState(entry.state, issue.done),
           decision: source ? { key: source.key, title: source.title, wrong: recall.wrong, instead: recall.instead } : null,
-          startedBy: names[recall.startedBy] ?? UNKNOWN_PERSON,
+          startedBy: who(recall.startedBy),
           startedAt: recall.startedAt,
           sourceKey: source?.key ?? null,
           path: safePath(entry.path, infos),
           late: entry.lateAt !== undefined,
-          ...(entry.answer ? { answer: { by: names[entry.answer.by] ?? UNKNOWN_PERSON, at: entry.answer.at, note: entry.answer.note } } : {}),
+          ...(entry.answer ? { answer: { by: who(entry.answer.by), at: entry.answer.at, note: entry.answer.note } } : {}),
           recallPath: source ? await this.recallPath(ctx as Ctx, recall.projectId, projectKey(source.key), recall.id) : null,
         };
       }),

@@ -1,6 +1,7 @@
 node_modules/
 static/main/build/
 .mock-build/
+.shots/
 *.log
 .DS_Store
 .env

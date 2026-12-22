@@ -2,6 +2,7 @@
   "name": "red-tag",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Recall a wrong decision in Jira: find every ticket built on it and track each one until it is cleared or reworked.",
   "scripts": {
     "typecheck": "tsc --noEmit -p . && tsc -p static/main",

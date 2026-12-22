@@ -1,33 +1,33 @@
 # Red Tag
 
-When a decision turns out wrong, recall it like a faulty product: find every ticket built on it, tag each one, and track until every one is cleared or reworked.
+Red Tag recalls a wrong decision in Jira like a faulty product: it finds every ticket built on it, tags each one, and stays open until every one is cleared or reworked.
 
-Red Tag is an Atlassian Forge app for Jira Cloud. It is for the engineering lead who reverses a technical decision mid-project and has to stop people building on the old one.
+It is an Atlassian Forge app for Jira Cloud, for the engineering lead who reverses a technical decision mid-project and has to stop people building on the old one. Entry for Codegeist 2026, Apps for Software Teams, with a Rovo agent.
 
 - **Trace.** From the decision ticket, it follows links, sub-tasks and children up to 4 steps out, and says why each ticket is included: "SHOP-3 blocks SHOP-4, which has sub-task SHOP-8".
 - **Tag.** Every ticket in the trace says **HELD** beside "Red Tag" in its right sidebar, with nothing to set up. Open it for the hang tag: what was wrong, what to do instead, and two answers, "Not affected" or "Reworked".
 - **Track.** The recall will not close until every ticket has an answer. Finished tickets that nobody answered for come first, as "Escaped".
 - **Ask Rovo.** The Red Tag agent answers "Is this ticket safe to work on?" from the same data. It can only read.
 
-## Install and test
+## What is real
 
-If you were given an installation link, open it, choose your site, and skip to step 2.
+- **Real:** the trace, tags, answers, closing check, sidebar state and Rovo actions all work on your site's own tickets and permissions. Nothing on screen is typed in.
+- **Sample:** the story behind **Load a sample project story** is invented, but it creates ordinary Jira tickets, and Red Tag treats them like any others.
+- **Mock:** `mock/` is an in-memory Jira for the tests and screenshots. It is not in the installed app.
+- **Confirmed by hand on a live site:** the sample, the trace, starting a recall, an answer, HELD in the sidebar and the Rovo agent, on one team-managed project.
+- **Not confirmed live:** closing a recall, the other sidebar states, a company-managed project, a second person with fewer permissions, a screen reader, and the erasing of a closed account. All but the screen reader are covered by automated tests to some extent; [SPEC.md](SPEC.md) says how far.
 
-1. **Install.** You need Node 22 or newer, the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/) and a Jira Cloud site.
+## How judges can test it
 
-   ```sh
-   npm ci && npm run build
-   forge login
-   forge register "Red Tag"   # replaces the app id in manifest.yml with your own
-   forge deploy
-   forge install --product jira
-   ```
+Use a new, empty Jira project if you can, so that the ticket numbers match. You need permission to create, edit and link tickets.
 
-2. **Add it to the project.** Open a Jira project, press **+** at the end of its tabs, choose **Apps > Red Tag**, then **Add to navigation**. Until then the page's address shows "view does not exist in this board".
-3. **Load a story.** Open the **Red Tag** tab and choose **Load a sample project story**. It lists the 14 tickets it will create before it creates them.
-4. **Recall the decision.** Press **Recall the sample decision**, check the trace, and start the recall. Answer the tickets and close it.
-
-5. **See it on a ticket.** Open any ticket in the recall. The right sidebar has a **Red Tag** row with its state beside it. Expand the row to read the tag and answer; collapse it and the state updates.
+1. **Install.** Open the installation link in the contest entry and choose your site. To run your own copy instead, see [Install from source](#install-from-source).
+2. **Add it to the project.** Open the project, press **+** at the end of its tabs, choose **Apps > Red Tag**, then **Add to navigation**. Until then the page's address shows "view does not exist in this board".
+3. **Load a story.** Open the **Red Tag** tab, allow access if Jira asks, and choose **Load a sample project story**. It lists the 14 tickets it will create before it creates them.
+4. **Recall the decision.** Press **Recall the sample decision**, then **Trace what is built on it**. Jira shows 4 linked tickets; Red Tag finds 8. Press **Start the recall**.
+5. **See it on a ticket.** Open ticket 9 of the project, "Bring back abandoned carts after sign-in". The right sidebar says **HELD** beside **Red Tag**. Expand the row to see why, and answer. Collapse it and the state updates.
+6. **Ask Rovo.** Open Rovo chat, pick **Red Tag**, and ask "Is SHOP-9 safe to work on?" with your own key. This needs Rovo on the site.
+7. **Close it.** Back in the tab, answer the other tickets. **Close recall** stays disabled until every ticket has an answer.
 
 | Sidebar | Meaning |
 | --- | --- |
@@ -40,9 +40,21 @@ If you were given an installation link, open it, choose your site, and skip to s
 
 Until you have allowed Red Tag access to Jira, a finished ticket says HELD instead of ESCAPED.
 
-To try the agent, open Rovo chat, pick **Red Tag**, and ask "Is SHOP-8 safe to work on?" with one of your own keys. This needs Rovo on the site.
-
 Red Tag never deletes tickets. To remove the sample, search for the label `red-tag-sample` and delete the results.
+
+## Where the hard parts are
+
+| Problem | Code |
+| --- | --- |
+| Follow links in both directions, sub-tasks and children, survive cycles, and keep the reason for each ticket | `src/core/trace.ts:29` |
+| Load only the tickets the trace still needs | `src/service/tracer.ts:17` |
+| Find exact ticket keys in text, so SHOP-1 is not SHOP-12 | `src/core/mentions.ts:14` |
+| Refuse to close while anything is open, after one last scan | `src/service/recalls.ts:441`, `src/core/recall.ts:59` |
+| Stop two people overwriting each other in shared storage | `src/service/store.ts:175` |
+| Show the state on a closed sidebar row, and never look clear by mistake | `src/index.ts:111`, `src/service/recalls.ts:481` |
+| Count calls without an atomic counter | `src/service/quota.ts:27` |
+| Erase a closed account but keep the recall, even if someone answers meanwhile | `src/service/privacy.ts:62`, `src/service/store.ts:214` |
+| Keep every screen reachable in an iframe whose height Jira controls | `static/main/src/frame.ts:16` |
 
 ## How each number is computed
 
@@ -71,6 +83,7 @@ If a limit is hit, the screen says "at least" and explains what was cut.
 | `write:jira-work` | Only for **Load a sample project story**: create, link and move those tickets. Recalls never edit your tickets. |
 | `read:jira-user` | Show names instead of account ids in "recalled by" and the history. |
 | `storage:app` | Keep recalls, answers and history in Forge storage. |
+| `report:personal-data` | Report the stored account ids to Atlassian once a week, as Atlassian requires, and erase those of closed accounts. |
 
 Every Jira request runs as the person using the app, including those from Rovo, so nobody sees a ticket through Red Tag that they could not open in Jira. Answering needs permission to edit that ticket. Starting, rescanning and closing need permission to edit the decision ticket. The server checks this each time; the buttons are only a hint.
 
@@ -88,7 +101,20 @@ The app has no server of its own, sends nothing outside Atlassian, and calls no 
 - A recall belongs to the project of its decision ticket, though the trace crosses projects.
 - Jira may take up to 3 minutes to report a deleted ticket.
 - The sidebar state does not change while you look at a ticket. Reload, or expand and collapse the row.
+- Account ids are reported every 7 days, Atlassian's default. Atlassian can ask for a different period in a response header, but the Forge function for this does not pass that header on.
 - The interface is in English.
+
+## Install from source
+
+You need Node 22 or newer, the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/) and a Jira Cloud site.
+
+```sh
+npm ci && npm run build
+forge login
+forge register "Red Tag"   # replaces the app id in manifest.yml with your own
+forge deploy
+forge install --product jira
+```
 
 ## Develop
 
@@ -96,9 +122,14 @@ The app has no server of its own, sends nothing outside Atlassian, and calls no 
 npm run check         # types, tests, production build, manifest
 npm run mock          # every screen in a browser, against an in-memory Jira
 npm run test:browser  # the whole story in Chrome, and every screen inside a Jira-like iframe
-npm run shots         # screenshots of every screen, light and dark, into ../shots
+npm run shots         # screenshots of every screen, light and dark, into .shots
 ```
 
-The mock runs the real resolver code. It is not part of the production build. See [SPEC.md](SPEC.md) for the design and [PRIVACY.md](PRIVACY.md) for what is stored.
+The mock runs the real resolver code. It is not part of the production build. See [SPEC.md](SPEC.md) for the design and [PRIVACY.md](PRIVACY.md) for the privacy policy.
 
-Fonts: Saira Stencil One and Barlow Condensed, both under the SIL Open Font License, bundled in `static/main/src/fonts`.
+## Credits
+
+- Fonts: Saira Stencil One and Barlow Condensed, both under the SIL Open Font License. The licenses are beside the fonts in `static/main/src/fonts`.
+- Built with Atlassian Forge, `@atlaskit/tokens` and React. Tested with Vitest and Playwright.
+
+Red Tag is released under the [MIT License](LICENSE).

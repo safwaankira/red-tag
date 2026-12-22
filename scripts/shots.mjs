@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
-const out = process.argv[2] ?? new URL('../../shots', import.meta.url).pathname;
+const out = process.argv[2] ?? new URL('../.shots', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 const server = await preview({ configFile: new URL('../vite.mock.config.ts', import.meta.url).pathname, preview: { port: 5198, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });

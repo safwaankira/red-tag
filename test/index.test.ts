@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeJira, MemoryKV } from '../mock/fake-jira';
 import { DAILY_CALL_LIMIT, LIMIT_MESSAGE } from '../src/service/quota';
 
-const world = vi.hoisted(() => ({ jira: undefined as any, kv: undefined as any, users: [] as string[], apps: 0, remaining: 25_000, ttls: [] as unknown[] }));
+const world = vi.hoisted(() => ({ jira: undefined as any, kv: undefined as any, users: [] as string[], apps: 0, remaining: 25_000, ttls: [] as unknown[], report: undefined as any }));
 
 vi.mock('@forge/api', async (original) => ({
   ...(await original<object>()),
@@ -13,6 +13,7 @@ vi.mock('@forge/api', async (original) => ({
       throw new Error('asApp must never be used');
     },
   },
+  privacy: { reportPersonalData: (accounts: any) => world.report(accounts) },
   getAppContext: () => ({ appAri: { appId: 'app-id' }, environmentAri: { environmentId: 'env-id' }, invocationRemainingTimeInMillis: () => world.remaining }),
 }));
 
@@ -236,5 +237,19 @@ describe('sidebar badge', () => {
     vi.spyOn(world.kv, 'query').mockRejectedValue(new Error('storage down'));
     expect(await badge(a)).toEqual(shows('NOT CHECKED', 'default'));
     expect(await forge.badge({})).toEqual(shows('NOT CHECKED', 'default'));
+  });
+});
+
+describe('weekly personal data report', () => {
+  it('runs from the exported handler at the daily limit, and logs counts but no account id', async () => {
+    const source = world.jira.add({ title: 'Decision' });
+    await invoke('startRecall', { sourceKey: source.key, wrong: 'w', instead: 'i' });
+    world.kv.data.set(`quota:${new Date().toISOString().slice(0, 10)}:used`, DAILY_CALL_LIMIT);
+    world.report = vi.fn(async () => [{ accountId: 'user-1', status: 'closed' }]);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await forge.reportPersonalData();
+    expect(world.report).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls).toEqual([['Personal data report: 1 account(s) reported, 1 closed, 0 updated']]);
+    expect(JSON.stringify([...world.kv.data])).not.toContain('user-1');
   });
 });

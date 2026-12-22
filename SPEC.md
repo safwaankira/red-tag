@@ -13,10 +13,10 @@ Why it is new: suspect links flag any edit and stop at a notification, and decis
 ```
 static/main/src   Custom UI (React). One bundle; the module type picks page or panel.
       | invoke()
-src/index.ts      Forge wiring: resolver, Rovo actions, delete trigger, KVS adapter
+src/index.ts      Forge wiring: resolver, Rovo actions, delete trigger, weekly report, KVS adapter
 src/app.ts        Joins the services; turns expected errors into plain messages
 src/service       jira.ts (REST, as the user), store.ts (KVS), tracer.ts (loads the graph),
-                  recalls.ts, sample.ts, rovo.ts
+                  recalls.ts, sample.ts, rovo.ts, quota.ts, privacy.ts
 src/core          Pure: trace.ts, mentions.ts, recall.ts. No Forge imports.
 mock              In-memory Jira and KVS, shared by the tests and the mock page
 ```
@@ -29,9 +29,10 @@ mock              In-memory Jira and KVS, shared by the tests and the mock page
 | --- | --- |
 | `recall:{project}:{recall}` | The recall and its list of ticket ids |
 | `issue:{issue}:{recall}` | One ticket in one recall: state, evidence path, answer |
-| `hist:{recall}:{event}` | One history entry, written once |
+| `hist:{recall}:{event}` | One history entry, written once. Only erasing a closed account changes it |
 | `open:{issue}` | The open recall of a decision, written only if absent |
 | `quota:{day}:{n}` | One per counted call that day, written only if absent; removed after 2 days |
+| `account:{account}` | When an account id was last renewed, after Atlassian reported it as updated |
 | `lock:…`, `page:{project}`, `sample:{project}` | Housekeeping |
 
 Each ticket has its own key, so a value never nears the 240 KiB limit and two people answering different tickets do not overwrite each other. The recall is saved last, so a start that dies half-way leaves nothing visible and the next try reuses its id.
@@ -53,6 +54,12 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 - **Fresh sample tickets are passed as `reconcileIssues`**, so a trace started at once does not wait for Jira's search index.
 - **A daily call limit per site**, 500, checked in one wrapper (`guard` in `src/app.ts`) before any other work. Each call claims a numbered key that can be written once, because Forge storage has no atomic increment. If the count cannot be read, the call is refused. Refused calls still start a function, so the page stops calling once it has been told.
 - **Delete events pass the limit uncounted.** They make no Jira calls, and dropping one would keep a recall open for ever.
+- **Account ids are reported to Atlassian weekly**, following the [Forge privacy guide](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/), which requires the scope `report:personal-data`. Reports hold at most 90 ids, are sent one at a time, and each response is acted on before the next is sent. Each id goes with the oldest date it was stored.
+- **A closed account is replaced by a marker, not removed**, so recalls and history stay whole and show "A former user". The records are read again inside the recall's lock, so an answer given during the run is kept. The run also covers records left by a half-finished start.
+- **An updated account only gets a new date.** No names or profile data are stored, so there is nothing to fetch again.
+- **A failed report is tried 3 times**, waiting as long as Atlassian asks after a 429. If it still fails, the run is marked failed and the ids go into the next weekly run. Forge does not repeat a failed run itself.
+- **The report runs about 5 minutes after a deploy that changes the schedule**, then weekly. Such a deploy can therefore report an id again within 7 days. The other choice was to skip that run, which could leave a gap longer than 7 days.
+- **The `Cycle-Period` header is not followed.** `privacy.reportPersonalData` does not return it, so the schedule keeps to the default 7 days.
 - **Memory is 256 MB.** Forge ignores `timeoutSeconds` for resolvers and actions, so the 15-second stop is in the code.
 - **The app scrolls itself.** Jira owns the iframe's height, `jira:projectPage` has no `viewportSize`, and on a live team-managed project content below the frame was out of reach. `static/main/src/frame.ts` scrolls inside the frame and still reports the true height, so a host that grows the frame can. `npm run test:browser` checks each screen in three kinds of host.
 - **Runtime is nodejs22.x**, as asked. Forge also supports nodejs24.x and nodejs26.x and recommends the latter.
@@ -71,8 +78,9 @@ Each ticket has its own key, so a value never nears the 240 KiB limit and two pe
 | Reason required to clear or rework | Tested |
 | Close refused on the server while anything is open | Tested |
 | Rescan and "Caught later" | Tested |
-| Append-only history | Tested |
+| Append-only history, apart from erasing a closed account | Tested |
 | Daily limit: at the limit, overlapping calls, reset at 00:00 UTC | Tested |
+| Personal data report: closed, updated, batches of 90, empty site, rate limit, failed batch | Tested against a fake of Atlassian's answers; no real account has been reported as closed or updated |
 | Double clicks: start, answer, sample | Tested |
 | Edit permission checked before every change | Tested |
 | User and project taken from Forge context | Tested with mocked Forge packages |

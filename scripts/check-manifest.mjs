@@ -44,4 +44,4 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(`manifest.yml: valid (${functions.size} functions, ${actions.size} actions, scopes: ${manifest.permissions.scopes.join(', ')})`);
-if (manifest.app.id.endsWith('00000000-0000-0000-0000-000000000000')) console.log('app id: still the placeholder; run `atlas-forge register` before deploying');
+if (manifest.app.id.endsWith('00000000-0000-0000-0000-000000000000')) console.log('app id: still the placeholder; run `forge register` before deploying');

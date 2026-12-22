@@ -2,6 +2,7 @@ import type { Api, Result } from './shared';
 import { AppError } from './service/errors';
 import { Jira, type Requester } from './service/jira';
 import { Recalls, type Ctx, type Deps } from './service/recalls';
+import { Privacy } from './service/privacy';
 import { Quota } from './service/quota';
 import { Rovo } from './service/rovo';
 import { Sample } from './service/sample';
@@ -21,11 +22,13 @@ export function createApp(platform: Platform) {
   const deps: Deps = { jira: new Jira(request, { sleep, remainingMs }), store: new Store(kv, now, sleep), now, newId };
   const recalls = new Recalls(deps);
   const sample = new Sample(deps);
+  const privacy = new Privacy(deps.store, now, sleep, remainingMs);
   const quota = new Quota(kv, now);
 
   /**
    * Every entry point goes through here. A person's call is counted, or refused before any
    * work starts, so a refused call has changed nothing. What Jira itself asks for is not counted.
+   * The weekly personal data report must run whatever the day's count is.
    * Dropping a delete event would keep a recall open for ever. The sidebar badge runs on every
    * ticket view: counted, browsing would use up the day, and counting costs more than the answer.
    */
@@ -48,7 +51,7 @@ export function createApp(platform: Platform) {
     samplePlan: async (ctx) => sample.plan(ctx),
     loadSample: (ctx) => sample.load(ctx, remainingMs),
   };
-  return { guard, recalls, handlers, rovo: (ctx: Pick<Ctx, 'defaultPagePath'>) => new Rovo(deps, recalls, ctx) };
+  return { guard, recalls, privacy, handlers, rovo: (ctx: Pick<Ctx, 'defaultPagePath'>) => new Rovo(deps, recalls, ctx) };
 }
 
 /** Forge must see this error itself: it is how the person gets asked to allow access. */

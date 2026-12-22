@@ -1,4 +1,4 @@
-import api, { getAppContext } from '@forge/api';
+import api, { getAppContext, privacy } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
 import Resolver from '@forge/resolver';
 import { createApp, settle } from './app';
@@ -124,4 +124,10 @@ export const badge = async (payload: { extension?: { issue?: { id?: string } } }
 export const onIssueDeleted = async (event: { issue?: { id?: string } }) => {
   const id = event.issue?.id;
   if (id && /^\d+$/.test(String(id))) await app.guard('event', () => app.recalls.issueDeleted(String(id)));
+};
+
+/** Weekly. Counts only: account ids must not reach the logs. */
+export const reportPersonalData = async () => {
+  const { reported, closed, updated } = await app.guard('event', () => app.privacy.run(privacy.reportPersonalData));
+  console.log(`Personal data report: ${reported} account(s) reported, ${closed} closed, ${updated} updated`);
 };

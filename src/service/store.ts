@@ -71,6 +71,9 @@ export interface HistoryEvent {
   count?: number;
 }
 
+/** Everything that can hold an account id. */
+export type StoredRecord = Recall | Entry | HistoryEvent;
+
 export interface Claim {
   recallId: string;
   projectId: string;
@@ -143,7 +146,7 @@ export class Store {
     }
   }
 
-  /** Append-only: an event id can be written once and is never changed. */
+  /** Append-only: an event id can be written once. Only erasing a closed account changes one. */
   addHistory(recallId: string, event: HistoryEvent) {
     return this.kv.setIfAbsent(`hist:${recallId}:${event.id}`, event);
   }
@@ -186,6 +189,49 @@ export class Store {
     } finally {
       await this.kv.delete(key);
     }
+  }
+
+  // ---- account ids ----
+
+  /** Every page, not just the first few: a missed record would be an account id never reported. */
+  private async each<T>(prefix: string, visit: (key: string, value: T) => void) {
+    let cursor: string | undefined;
+    do {
+      const res = await this.kv.query<T>(prefix, cursor);
+      for (const { key, value } of res.results) visit(key, value);
+      cursor = res.nextCursor;
+    } while (cursor);
+  }
+
+  /** Visits what a half-finished start left behind too, since that can hold an account id. */
+  async eachRecord(visit: (key: string, recallId: string, record: StoredRecord) => void) {
+    await this.each<Recall>('recall:', (key, r) => visit(key, r.id, r));
+    await this.each<Entry>('issue:', (key, e) => visit(key, e.recallId, e));
+    await this.each<HistoryEvent>('hist:', (key, h) => visit(key, key.split(':')[1]!, h));
+  }
+
+  /** Reads each record again inside the recall's lock, so an answer given meanwhile is kept. */
+  rewrite(recallId: string, keys: string[], change: (record: StoredRecord) => StoredRecord) {
+    return this.withLock(`recall:${recallId}`, async () => {
+      for (const part of chunk(keys, BATCH)) {
+        const found = await this.kv.batchGet<StoredRecord>(part);
+        await this.kv.batchSet([...found].map(([key, record]) => ({ key, value: change(record) })));
+      }
+    });
+  }
+
+  async renewals(): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    await this.each<{ renewedAt: number }>('account:', (key, v) => out.set(key.slice('account:'.length), v.renewedAt));
+    return out;
+  }
+
+  renewAccount(accountId: string, renewedAt: number) {
+    return this.kv.set(`account:${accountId}`, { renewedAt });
+  }
+
+  forgetAccount(accountId: string) {
+    return this.kv.delete(`account:${accountId}`);
   }
 
   getPagePath(projectId: string) {
